@@ -43,7 +43,7 @@
 6546|BROCOLIS JAPONES UN|UN|H
 6559|TOMATE CEREJA BD|UN|H
 295|MORANGO BD|UN|H
-27101|UVA SEM SEMENTE BDJ|UN|H
+562|UVA SEM SEMENTE BDJ|UN|H
 7608|VAGEM BDJ|UN|H
 7016|JILO BD|UN|H
 3250|MILHO VERDE BD|UN|H
@@ -200,7 +200,7 @@
       });
     }catch(e){ console.warn('produtosLele', e); }
     // Códigos antigos que o Avanço trocou (lançamentos velhos continuam achando o produto)
-    const ALIAS_COD = {'7227': '233', '428': '3650'};
+    const ALIAS_COD = {'7227': '233', '428': '3650', '27101': '562'};
     for (const [velho, novo] of Object.entries(ALIAS_COD)){ const p = BX.porCod.get(novo); if (p) BX.porCod.set(velho, p); }
     // Códigos de barras que existem no Avanço mas não vêm na lista exportada (código de barras secundário)
     const EAN_EXTRA = {'7622210530066': {cod: '100840', desc: 'BISC. OREO ORIG 18GR', un: 'UN', custo: 0.59}};
@@ -288,7 +288,11 @@
   // Produto digitado pelo nome: acha no cadastro pelo nome exato (com ou sem " KG" no fim)
   function porNome(d){
     d = String(d || '').trim().toUpperCase(); if (!d) return null;
-    return BX.porDesc.get(d) || BX.porDesc.get(d + ' KG') || BX.porDesc.get(d.replace(/ KG$/, '')) || RAPIDOS.find(r => r.desc === d || r.desc === d + ' KG') || null;
+    const r = BX.porDesc.get(d) || BX.porDesc.get(d + ' KG') || BX.porDesc.get(d.replace(/ KG$/, '')) || RAPIDOS.find(x => x.desc === d || x.desc === d + ' KG');
+    if (r) return r;
+    // Nome curto de hortifruti/padaria/açougue (ex.: "BROCOLIS" -> BROCOLIS JAPONES UN): só se houver um botão que começa assim
+    const ini = RAPIDOS.filter(x => x.desc.startsWith(d + ' '));
+    return ini.length === 1 ? (BX.porCod.get(ini[0].cod) || ini[0]) : null;
   }
 
   // Busca por nome: nome exato e "começa com" primeiro, depois os mais curtos
