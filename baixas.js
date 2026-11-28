@@ -25,7 +25,7 @@
 210|BATATA MONALISA KG|KG|H
 213|LIMAO THAITI KG|KG|H
 212|LARANJA RIO KG|KG|H
-233|MACA NACIONAL KG|KG|H
+7227|MACA NACIONAL KG|KG|H
 217|ABOBORA CABOTIA KG|KG|H
 234|MARACUJA KG|KG|H
 231|PIMENTAO VERDE KG|KG|H
@@ -43,7 +43,7 @@
 6546|BROCOLIS JAPONES UN|UN|H
 6559|TOMATE CEREJA BD|UN|H
 295|MORANGO BD|UN|H
-562|UVA SEM SEMENTE BDJ|UN|H
+27101|UVA SEM SEMENTE BDJ|UN|H
 7608|VAGEM BDJ|UN|H
 7016|JILO BD|UN|H
 3250|MILHO VERDE BD|UN|H
@@ -199,9 +199,12 @@
         });
       });
     }catch(e){ console.warn('produtosLele', e); }
-    // Códigos antigos que o Avanço trocou (lançamentos velhos continuam achando o produto)
-    const ALIAS_COD = {'7227': '233', '428': '3650', '27101': '562'};
-    for (const [velho, novo] of Object.entries(ALIAS_COD)){ const p = BX.porCod.get(novo); if (p) BX.porCod.set(velho, p); }
+    // Hortifruti de balança: a lista do Avanço traz só o código de barras curto (233, 562...), não o código interno.
+    // Liga o código interno ao produto da lista, mantendo o código interno (é ele que vai para o Avanço).
+    const INTERNO_BARRAS = {'7227': '233', '27101': '562'};
+    for (const [interno, barras] of Object.entries(INTERNO_BARRAS)){ const p = BX.porCod.get(barras); if (p) BX.porCod.set(interno, {...p, cod: interno}); }
+    // Código errado usado no começo: 428 é o código de barras do cadastro 22391; a pimenta usada é a 3650
+    { const p = BX.porCod.get('3650'); if (p) BX.porCod.set('428', p); }
     // Códigos de barras que existem no Avanço mas não vêm na lista exportada (código de barras secundário)
     const EAN_EXTRA = {'7622210530066': {cod: '100840', desc: 'BISC. OREO ORIG 18GR', un: 'UN', custo: 0.59}};
     for (const [e, x] of Object.entries(EAN_EXTRA)){ if (!BX.porEan.has(e)){ const p = BX.porCod.get(x.cod) || {...x, ean: e}; BX.porEan.set(e, p); if (!BX.porCod.has(x.cod)) BX.porCod.set(x.cod, p); } }
@@ -530,7 +533,7 @@
       <div class="tabs">${Object.entries(GR).map(([k, v]) => `<button data-g="${k}" class="${g === k ? 'on' : ''}">${v}</button>`).join('')}</div>
       ${g ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px">${RAPIDOS.filter(p => p.g === g).map(p => `<button data-c="${p.cod}" style="text-align:left;font-size:14px;min-height:48px">${esc(p.desc.replace(/ (KG|BDJ?|UN|PCT)$/, ''))}</button>`).join('')}</div>` : ''}`;
     el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { BX.grupo = (BX.grupo === b.dataset.g && BX.tipo !== 'USO') ? '' : b.dataset.g; renderForm(); });
-    el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const r = RAPIDOS.find(x => x.cod === b.dataset.c); { const t = BX.porCod.get(r.cod) || {}; escolher({...r, ...t, custo: t.custo || r.custo}); } });
+    el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const r = RAPIDOS.find(x => x.cod === b.dataset.c); { const t = BX.porCod.get(r.cod) || {}; escolher({...r, ...t, cod: r.cod, custo: t.custo || r.custo}); } });
   }
 
   function renderLista(){

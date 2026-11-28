@@ -256,3 +256,9 @@ publicado 24/11
 === v34 (28/11/2026) — projeto Perda/Uso e consumo ===
 - Uva sem semente BDJ: botão passa para o código 562 (R$ 10,00); 27101 estava com custo zero no Avanço e virou apelido.
 - Nome curto digitado (ex.: "BROCOLIS") é ligado ao botão do hortifruti que começa assim, se só houver um (BROCOLIS JAPONES UN 6546).
+
+=== v35 (28/11/2026) — projeto Perda/Uso e consumo — CORREÇÃO ===
+- Desfaz a troca da v27/v34: 233 e 562 são CÓDIGOS DE BARRAS de balança, não códigos internos.
+  Maçã nacional = interno 7227 (barras 233); uva sem semente BDJ = interno 27101 (barras 562). Botões voltam para 7227 e 27101.
+- A lista exportada do Avanço só tem o código de barras; número curto nela NEM SEMPRE é o código interno (vale para 209, 6546, 3650..., mas não para maçã e uva). Antes de trocar código de hortifruti, conferir no Avanço (Cadastro de Produtos V2, busca por Cód. Interno e por Cód. Barras).
+- Pimenta de cheiro: a usada é a 3650. O 428 é o código de barras de outro cadastro (22391); lançamentos com 428 são tratados como 3650.
