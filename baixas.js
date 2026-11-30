@@ -223,7 +223,7 @@
     if (!alvo.length) return;
     const b0 = S.db.batch(); let n = 0;
     for (const b of alvo){
-      const p = (b.ean && BX.porEan.get(String(b.ean).replace(/^0+/, ''))) || (b.cod && BX.porCod.get(b.cod)) || porNome(b.desc) || null;
+      const p = (b.ean && acharProduto(b.ean)) || (b.cod && BX.porCod.get(b.cod)) || porNome(b.desc) || null;
       if (!p || !p.desc) continue;
       const up = {fora: false, desc: p.desc, cod: p.cod || b.cod || '', un: p.un || b.un || 'UN', custo: b.custo || p.custo || 0};
       if (!b.ean && p.ean) up.ean = p.ean;
@@ -278,7 +278,11 @@
     const c = dig(code);
     if (!c) return null;
     if (c.length <= 6) return BX.porCod.get(c) || BX.porCod.get(String(+c)) || null;   // código interno
-    return BX.porEan.get(c.replace(/^0+/, '')) || null;
+    const e = BX.porEan.get(c.replace(/^0+/, ''));
+    if (e) return e;
+    // Etiqueta da balança (EAN-13 que começa com 2): 2 + código interno do produto (4 dígitos) + peso/preço. Ex.: 2026500080050 = 265 FILE PEITO KG
+    if (c.length === 13 && c[0] === '2') return BX.porCod.get(String(+c.slice(1, 5))) || null;
+    return null;
   }
 
   // Custo do lançamento; se veio sem custo, pega o da tabela de produtos
@@ -290,7 +294,7 @@
   window.custoDe = custoDe;
   // Produto digitado pelo nome: acha no cadastro pelo nome exato (com ou sem " KG" no fim)
   function porNome(d){
-    d = String(d || '').trim().toUpperCase(); if (!d) return null;
+    d = String(d || '').trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' '); if (!d) return null;   // sem acento: "FILÉ PEITO" acha "FILE PEITO KG"
     const r = BX.porDesc.get(d) || BX.porDesc.get(d + ' KG') || BX.porDesc.get(d.replace(/ KG$/, '')) || RAPIDOS.find(x => x.desc === d || x.desc === d + ' KG');
     if (r) return r;
     // Nome curto de hortifruti/padaria/açougue (ex.: "BROCOLIS" -> BROCOLIS JAPONES UN): só se houver um botão que começa assim

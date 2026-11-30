@@ -262,3 +262,7 @@ publicado 24/11
   Maçã nacional = interno 7227 (barras 233); uva sem semente BDJ = interno 27101 (barras 562). Botões voltam para 7227 e 27101.
 - A lista exportada do Avanço só tem o código de barras; número curto nela NEM SEMPRE é o código interno (vale para 209, 6546, 3650..., mas não para maçã e uva). Antes de trocar código de hortifruti, conferir no Avanço (Cadastro de Produtos V2, busca por Cód. Interno e por Cód. Barras).
 - Pimenta de cheiro: a usada é a 3650. O 428 é o código de barras de outro cadastro (22391); lançamentos com 428 são tratados como 3650.
+
+=== v36 (30/11/2026) — etiqueta da balança e nome com acento ===
+- Perda/uso e consumo: bipar a etiqueta da balança (EAN-13 que começa com 2) acha o produto pelo código interno dentro dela (2 + 4 dígitos). Ex.: 2026500080050 = 265 FILE PEITO KG.
+- Nome digitado com acento (FILÉ PEITO) acha o cadastro sem acento (FILE PEITO KG); a correção automática do gerente religa os lançamentos fora da tabela que já estavam assim.
