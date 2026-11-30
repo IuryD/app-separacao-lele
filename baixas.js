@@ -367,30 +367,30 @@
   /* ---------- Telas ---------- */
   /* ---------- Tela inicial / painel do gerente ---------- */
   const CSS = `
-    .lele-hero{background:linear-gradient(135deg,#d9141e,#a50d1c 70%);color:#fff;border-radius:18px;padding:16px;margin-bottom:12px;position:relative;overflow:hidden}
-    .lele-hero:after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,204,0,.18)}
-    .lele-logo{background:#fff;border-radius:14px;padding:8px 12px;display:inline-block;box-shadow:0 4px 14px rgba(0,0,0,.18)}
-    .lele-logo img{height:54px;display:block}
-    .lele-hero .oi{font-size:20px;font-weight:800;margin-top:12px}
+    .lele-hero{background:#C8141E;color:#fff;border-radius:14px;padding:18px;margin-bottom:12px}
+    
+    .lele-logo{display:inline-block}
+    .lele-logo img{width:190px;max-width:60vw;height:auto;display:block}
+    .lele-hero .oi{font-size:17px;font-weight:600;margin-top:14px}
     .lele-hero .dt{opacity:.9;font-size:14px}
-    .lele-hero .pill{display:inline-block;margin-top:10px;background:#ffcc00;color:#5a1a00;font-weight:700;font-size:13px;padding:4px 10px;border-radius:99px;cursor:pointer}
+    .lele-hero .pill{display:inline-block;margin-top:12px;background:#FFD21F;color:#1D1F24;font-weight:600;font-size:14px;padding:6px 10px;border-radius:6px;cursor:pointer}
     .kpis4{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
     @media(min-width:700px){.kpis4{grid-template-columns:repeat(4,1fr)}}
-    .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;border-top:4px solid #d9141e}
-    .kpi.y{border-top-color:#f2b600}.kpi.g{border-top-color:var(--green)}.kpi.k{border-top-color:#333}
-    .kpi .l{font-size:12px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.03em}
-    .kpi .v{font-size:22px;font-weight:800;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+    .kpi{background:var(--card);border:0;border-radius:14px;padding:12px;text-align:left}
+    
+    .kpi .l{font-size:13px;color:var(--mut);font-weight:500}
+    .kpi .v{font-family:var(--cond);font-size:26px;font-weight:700;margin:4px 0 2px;font-variant-numeric:tabular-nums}
     .kpi .s{font-size:12px;color:var(--mut)}
     .lele-bars{display:flex;align-items:flex-end;gap:3px;height:110px;padding-top:6px}
-    .lele-bars div{flex:1;background:#d9141e;border-radius:3px 3px 0 0;min-height:2px;position:relative}
-    .lele-bars div.hj{background:#f2b600}
+    .lele-bars div{flex:1;background:#C8141E;border-radius:3px 3px 0 0;min-height:2px;position:relative}
+    .lele-bars div.hj{background:#FFD21F}
     .lele-ax{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-top:4px}
     .top5 .r{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin:8px 0}
     .top5 .b{grid-column:1/-1;height:6px;border-radius:99px;background:var(--line);overflow:hidden}
-    .top5 .b i{display:block;height:100%;background:#d9141e}
+    .top5 .b i{display:block;height:100%;background:#C8141E}
     .atalho{display:flex;gap:12px;align-items:center;padding:16px}
-    .atalho .ic{font-size:30px;width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:#fdecec}
-    .atalho h3{margin:0;font-size:18px}`;
+    .atalho .ic{width:48px;height:48px;flex:none;border-radius:12px;display:flex;align-items:center;justify-content:center;background:#FFE9EA}
+    .atalho h3{margin:0;font-size:18px;font-family:Barlow,sans-serif;font-weight:600}`;
   if (!document.getElementById('leleCss')){ const st = document.createElement('style'); st.id = 'leleCss'; st.textContent = CSS; document.head.appendChild(st); }
 
   const inicioMes = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).toISOString(); };
@@ -409,13 +409,13 @@
     $('#title').textContent = CFG.nomeLoja || 'Lelê Supermercados';
     let dt = new Date().toLocaleDateString('pt-BR', {weekday: 'long', day: 'numeric', month: 'long'}); dt = dt.charAt(0).toUpperCase() + dt.slice(1);
     const atalhos = `
-      <div class="card pedido atalho" onclick="go('inicio')"><div class="ic" style="background:#e3f3ea">📦</div>
+      <div class="card pedido atalho" onclick="go('inicio')"><div class="ic" style="background:#1D1F24"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFD21F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg></div>
         <div style="flex:1"><h3>Separação</h3><div class="mut">Pedidos da Be Honest: separar, conferir e liberar.</div></div><b style="font-size:22px;color:var(--mut)">›</b></div>
-      <div class="card pedido atalho" onclick="go('baixas')"><div class="ic">🗑️</div>
+      <div class="card pedido atalho" onclick="go('baixas')"><div class="ic" style="background:#FFE9EA"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A0101A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></div>
         <div style="flex:1"><h3>Perda e uso e consumo</h3><div class="mut">Lançar produto vencido, danificado ou usado na loja.</div></div><b style="font-size:22px;color:var(--mut)">›</b></div>
-      <div class="card pedido atalho" onclick="go('horti')"><div class="ic" style="background:#fff6d6">🥬</div>
+      <div class="card pedido atalho" onclick="go('horti')"><div class="ic" style="background:#E3F1E8"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1E7A46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c-4 0-7-3-7-7 0-5 4-8 7-10 3 2 7 5 7 10 0 4-3 7-7 7z"/><path d="M12 21V10"/></svg></div>
         <div style="flex:1"><h3>Recebimento hortifruti</h3><div class="mut">Pesar a mercadoria que chegou (entra com PIN).</div></div><b style="font-size:22px;color:var(--mut)">›</b></div>`;
-    const hero = extra => `<div class="lele-hero"><div class="lele-logo"><img src="logo-lele.png" alt="Lelê Supermercados" onerror="this.parentNode.style.display='none'"></div>
+    const hero = extra => `<div class="lele-hero"><div class="lele-logo"><img src="logo-lele-branca.png" alt="Lelê Supermercados" onerror="this.src='logo-lele.png'"></div>
       <div class="oi">${saudacao()}${S.admin ? ', gerente' : ''}!</div><div class="dt">${dt}</div>${extra || ''}</div>`;
 
     if (!S.admin){ app.innerHTML = hero() + atalhos + (S.mode === 'db' ? `<p class="mut" style="text-align:center"><a href="#" onclick="document.getElementById('modeBadge').click();return false" style="color:var(--mut)">Entrar como gerente</a></p>` : ''); return; }
@@ -446,11 +446,11 @@
 
     app.innerHTML = hero(pend.length ? `<div class="pill" onclick="go('baixas')">⚠ ${pend.length} baixa(s) para lançar no Avanço</div>` : '') + `
       <div class="kpis4">
-        <div class="kpi g"><div class="l">📦 Be Honest${dia ? ' · ' + dia.slice(8, 10) + '/' + dia.slice(5, 7) : ''}</div><div class="v">${doDia.length} pedido${doDia.length === 1 ? '' : 's'}</div>
+        <div class="kpi g"><div class="l">Be Honest${dia ? ' · ' + dia.slice(8, 10) + '/' + dia.slice(5, 7) : ''}</div><div class="v">${doDia.length} pedido${doDia.length === 1 ? '' : 's'}</div>
           <div class="s">${st.separando} separando · ${st.aguardando} aguardando · ${st.liberado} liberado${st.liberado === 1 ? '' : 's'}</div></div>
-        <div class="kpi y"><div class="l">💰 A cobrar</div><div class="v">${typeof brl === 'function' ? brl(cobrar) : real(cobrar)}</div><div class="s">pick list ${dia ? 'de ' + dia.slice(8, 10) + '/' + dia.slice(5, 7) : '—'}, já com desconto</div>${(()=>{ try{ const a = acumulado30(); return `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:13px;color:var(--mut)">No mês: <b style="color:var(--ink,#222)">${brl(a.T)}</b> · ${a.N} ped.</div>`; }catch(e){ return ''; } })()}</div>
-        <div class="kpi"><div class="l">🗑️ Perda em ${mesNome}</div><div class="v">${real(venc + dan)}</div><div class="s">📅 Vencido ${real(venc)} · 💥 Danificado ${real(dan)}</div></div>
-        <div class="kpi k"><div class="l">🧽 Uso e consumo</div><div class="v">${real(soma(uso))}</div><div class="s">${uso.length} lançamento${uso.length === 1 ? '' : 's'} em ${mesNome}</div></div>
+        <div class="kpi y"><div class="l">A cobrar</div><div class="v">${typeof brl === 'function' ? brl(cobrar) : real(cobrar)}</div><div class="s">pick list ${dia ? 'de ' + dia.slice(8, 10) + '/' + dia.slice(5, 7) : '—'}, já com desconto</div>${(()=>{ try{ const a = acumulado30(); return `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:13px;color:var(--mut)">No mês: <b style="color:var(--ink,#222)">${brl(a.T)}</b> · ${a.N} ped.</div>`; }catch(e){ return ''; } })()}</div>
+        <div class="kpi"><div class="l">Perda em ${mesNome}</div><div class="v">${real(venc + dan)}</div><div class="s">Vencido ${real(venc)} · Danificado ${real(dan)}</div></div>
+        <div class="kpi k"><div class="l">Uso e consumo</div><div class="v">${real(soma(uso))}</div><div class="s">${uso.length} lançamento${uso.length === 1 ? '' : 's'} em ${mesNome}</div></div>
       </div>` + atalhos + `
       <div class="card"><b>Perda por dia · ${mesNome}</b>
         <div class="lele-bars" role="img" aria-label="Perda em reais por dia do mês">${porDia.map((v, i) => `<div class="${i === hojeD.getDate() - 1 ? 'hj' : ''}" style="height:${Math.round(v / mx * 100)}%" title="Dia ${i + 1}: ${real(v)}"></div>`).join('')}</div>
@@ -468,14 +468,14 @@
     carregarProdutos(); assinar();
     app.innerHTML = `
       <div class="tabs" id="bxTipo">
-        <button data-t="PERDA" class="${BX.tipo === 'PERDA' ? 'on' : ''}" style="flex:1;font-size:16px;min-height:44px">🗑️ Perda</button>
-        <button data-t="USO" class="${BX.tipo === 'USO' ? 'on' : ''}" style="flex:1;font-size:16px;min-height:44px">🧽 Uso e consumo</button>
+        <button data-t="PERDA" class="${BX.tipo === 'PERDA' ? 'on' : ''}" style="flex:1;font-size:16px;min-height:44px">Perda</button>
+        <button data-t="USO" class="${BX.tipo === 'USO' ? 'on' : ''}" style="flex:1;font-size:16px;min-height:44px">Uso e consumo</button>
       </div>
       <div id="bxMotivo"></div>
       <div class="scan">
         <div class="row" style="flex-wrap:nowrap">
           <input id="bxScan" inputmode="search" autocomplete="off" placeholder="Bipe ou digite código / nome" style="flex:1">
-          <button onclick="abrirCamera()" style="min-width:56px;font-size:22px" aria-label="Câmera">📷</button>
+          <button class="cam" onclick="abrirCamera()" aria-label="Ler com a câmera"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1D1F24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg></button>
         </div>
         <div id="scanMsg" class="msg"></div>
       </div>

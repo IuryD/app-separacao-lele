@@ -266,3 +266,12 @@ publicado 24/11
 === v36 (30/11/2026) — etiqueta da balança e nome com acento ===
 - Perda/uso e consumo: bipar a etiqueta da balança (EAN-13 que começa com 2) acha o produto pelo código interno dentro dela (2 + 4 dígitos). Ex.: 2026500080050 = 265 FILE PEITO KG.
 - Nome digitado com acento (FILÉ PEITO) acha o cadastro sem acento (FILE PEITO KG); a correção automática do gerente religa os lançamentos fora da tabela que já estavam assim.
+
+v37 (30/11/2026) — novo visual
+- Cores da loja: vermelho Lelê para ações, amarelo de etiqueta para a contagem, verde para o que está pronto.
+- Tela inicial com a logo branca (logo-lele-branca.png) no topo vermelho.
+- Separação: valor do dia em destaque, pedidos em cartões, valores por condomínio em lista
+  e as ferramentas (importar, de-para, preços, fardos, relatório) recolhidas em "Ferramentas do gerente".
+- Lista do pedido: leitor escuro com câmera amarela, contagem de cada item em etiqueta,
+  botão "Terminei, mandar para o gerente" fixo no rodapé.
+- Nada mudou no banco de dados nem nas regras.

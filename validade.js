@@ -156,7 +156,7 @@
     app.innerHTML = `<div id="vdRoot"><div id="vdTop"></div>
       <div class="scan"><div class="row" style="flex-wrap:nowrap">
         <input id="vdScan" inputmode="search" autocomplete="off" placeholder="Bipe ou digite código / nome" style="flex:1">
-        <button onclick="abrirCamera()" style="min-width:56px;font-size:22px" aria-label="Câmera">📷</button></div>
+        <button class="cam" onclick="abrirCamera()" aria-label="Ler com a câmera"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1D1F24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg></button></div>
         <div id="scanMsg" class="msg"></div></div>
       <div id="vdSug" class="vd-sug"></div>
       <div id="vdForm"></div>
@@ -222,7 +222,7 @@
         <div><div class="d">${esc(i.desc)}</div><div class="m">Vence <b>${dataBR(i.venc)}</b> · ${fmt(i.qtd)} ${i.un === 'KG' ? 'kg' : 'un'}${i.cod ? ' · cód. ' + esc(i.cod) : ''} · ${esc(i.func || '')}</div></div>
         <div class="vd-dias" style="color:${a.cor}">${d < 0 ? Math.abs(d) : d}<small>${d < 0 ? 'dia(s) vencido' : d === 0 ? 'vence hoje' : 'dia(s)'}</small></div>
         <div class="vd-ac" style="background:${a.bg}"><b style="color:${a.cor}">${a.t}</b>${a.s ? esc(a.s) : ''}${c && a.k >= 2 && a.k <= 3 ? ' <span class="mut">· custo ' + real(c) + '</span>' : ''}</div>
-        <div class="vd-bt"><button data-acao="vendido" data-id="${i.id}">✅ Vendeu</button><button data-acao="retirado" data-id="${i.id}">🗑️ Retirei</button>${S.admin ? `<button data-acao="apagar" data-id="${i.id}" style="flex:0 0 auto;padding:0 12px" aria-label="Apagar">✕</button>` : ''}</div></div>`;
+        <div class="vd-bt"><button data-acao="vendido" data-id="${i.id}" style="background:var(--green-bg);border-color:var(--green-bg);color:var(--green);font-weight:600">Vendeu</button><button data-acao="retirado" data-id="${i.id}" style="background:var(--red-bg);border-color:var(--red-bg);color:#A0101A;font-weight:600">Retirei</button>${S.admin ? `<button data-acao="apagar" data-id="${i.id}" style="flex:0 0 auto;padding:0 12px" aria-label="Apagar">✕</button>` : ''}</div></div>`;
     }).join('');
   }
 
@@ -237,7 +237,7 @@
     const r = resumo(), urg = r.venc + r.d3;
     const d = document.createElement('div');
     d.className = 'card pedido atalho'; d.id = 'vdAtalho'; d.onclick = () => go('validade');
-    d.innerHTML = `<div class="ic" style="background:#f6e6f0">📅</div>
+    d.innerHTML = `<div class="ic" style="background:#FFF1B8"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6B4700" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg></div>
       <div style="flex:1"><h3>Validade</h3><div class="mut">${r.total ? `${r.total} anotado(s) · ${urg ? `<b style="color:var(--red)">${urg} para agir já</b>` : 'nada urgente'} · ${r.d7 + r.d15} em 4–15 dias` : 'Anotar na reposição o lote que vence primeiro.'}</div></div><b style="font-size:22px;color:var(--mut)">›</b>`;
     const baixas = [...ats].find(a => /go\('baixas'\)/.test(a.getAttribute('onclick') || ''));
     (baixas || ats[ats.length - 1]).after(d);

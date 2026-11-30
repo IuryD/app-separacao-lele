@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Separação de Pedidos</title>
-<meta name="theme-color" content="#1f7a4d">
+<meta name="theme-color" content="#C8141E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -15,11 +17,6 @@
     --bg:#f4f5f2; --card:#fff; --ink:#1b1f1d; --mut:#6a716d; --line:#e1e4df;
     --green:#1f7a4d; --green-bg:#e3f3ea; --amber:#a86400; --amber-bg:#fdf0dc;
     --red:#b3261e; --red-bg:#fbe5e3; --blue:#1d4f91; --blue-bg:#e4edf8;
-  }
-  @media (prefers-color-scheme: dark){
-    :root{ --bg:#141715; --card:#1e2220; --ink:#eef1ee; --mut:#9aa39e; --line:#2f3532;
-      --green:#5cc98f; --green-bg:#1b3327; --amber:#f0b25a; --amber-bg:#3a2c16;
-      --red:#ff8a80; --red-bg:#3d1f1d; --blue:#8fb8ef; --blue-bg:#1c2a3d; }
   }
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:16px}
@@ -106,6 +103,81 @@
   #cam .camlast .msg{display:block}
   header .badge{cursor:pointer}
   body.arrastando::after{content:"Solte a planilha aqui";position:fixed;inset:10px;border:4px dashed var(--green);border-radius:18px;background:color-mix(in srgb,var(--bg) 85%,transparent);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:var(--green);z-index:50;pointer-events:none}
+
+  /* ===== Visual Lelê (v37): etiqueta amarela, vermelho para ação, verde para pronto ===== */
+  :root{ --bg:#F4F5F2; --card:#fff; --ink:#1D1F24; --mut:#5B5F66; --line:#E3E5E0;
+    --green:#1E7A46; --green-bg:#E3F1E8; --amber:#6B4700; --amber-bg:#FFF1B8;
+    --red:#C8141E; --red-bg:#FFE9EA; --blue:#24508F; --blue-bg:#E6ECF6; --yel:#FFD21F;
+    --cond:'Barlow Condensed',Barlow,system-ui,sans-serif; }
+  body{font-family:Barlow,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{border-bottom:3px solid var(--red);padding:8px 12px}
+  header h1{font-family:var(--cond);font-size:23px;font-weight:700}
+  header #back{width:44px;padding:0;font-size:22px;background:var(--bg);border-radius:10px}
+  .badge{background:var(--ink);color:#fff;font-weight:600;border-radius:6px;padding:5px 9px}
+  main{padding:12px}
+  button{border-color:#D5D8D2;font-weight:500}
+  button.pri{background:var(--red);border-color:var(--red)}
+  button.ok{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+  button.warn{background:var(--amber-bg);border-color:var(--amber-bg);color:var(--amber)}
+  .card{border:0;border-radius:14px}
+  .bar{height:9px;background:var(--line)}
+  .st{border-radius:6px}
+  .st.separando{background:var(--blue-bg);color:var(--blue)}
+  .st.aguardando{background:var(--yel);color:var(--ink)}
+  h2,h3,.tit{font-family:var(--cond)}
+  .pedido h3{font-family:Barlow,sans-serif;font-weight:600}
+  /* leitor */
+  .scan{top:61px;padding:8px 0 10px}
+  #scanIn,#bxScan,#vdScan,#ctScan{background:var(--ink)!important;color:#fff!important;border:0!important;border-radius:12px!important;font-size:18px!important;padding:14px!important;caret-color:var(--yel);min-height:54px}
+  #scanIn::placeholder,#bxScan::placeholder,#vdScan::placeholder,#ctScan::placeholder{color:#B9BDB5}
+  button.cam{background:var(--yel)!important;border-color:var(--yel)!important;min-width:56px!important;padding:0!important;display:flex;align-items:center;justify-content:center}
+  /* filtros */
+  .tabs button{min-height:40px;font-weight:600;border-radius:22px}
+  .tabs button.on{background:var(--ink);color:#fff}
+  .cat{font-family:var(--cond);font-size:19px;font-weight:600;letter-spacing:0;text-transform:lowercase;margin:18px 4px 8px}
+  .cat::first-letter{text-transform:uppercase}
+  /* itens: contagem vira etiqueta de gôndola */
+  .item{border:0;border-left:0;border-radius:12px;padding:12px;grid-template-columns:1fr auto}
+  .item.ok,.item.falta,.item.parcial,.item.and{background:var(--card)}
+  .item.flash{outline:3px solid var(--ink)}
+  .item .d{font-size:16px}
+  .lele{color:var(--blue)}
+  .qty{gap:6px}
+  .qty button{min-width:46px;min-height:46px;border-radius:10px}
+  .qty .n{min-width:66px;border-radius:8px;padding:5px 4px;background:var(--bg);border:1.5px dashed #B9BDB5;line-height:1.05}
+  .qty .n b{font-family:var(--cond);font-size:28px;font-weight:700;display:block}
+  .qty .n .mut{font-size:12px;font-weight:600;color:var(--ink)}
+  .item.and .qty .n,.item.parcial .qty .n{background:var(--yel);border:1.5px solid var(--yel)}
+  .item.ok .qty .n{background:var(--green);border:1.5px solid var(--green);color:#fff}
+  .item.ok .qty .n .mut{color:#fff}
+  .item.falta .qty .n{background:#fff;border:2px solid var(--red);color:var(--red)}
+  .item.falta .qty .n .mut{color:var(--red)}
+  .acts{gap:6px}
+  .acts button{min-height:46px;font-weight:600;font-size:15px}
+  .acts button:first-child{background:var(--green);border-color:var(--green);color:#fff}
+  .kpi{background:var(--bg)}
+  .kpi b{font-family:var(--cond);font-size:24px}
+  .fardo{background:var(--amber-bg)}
+  .fardo button{background:var(--ink);border-color:var(--ink)}
+  .marcas label.on{border-color:var(--ink);background:var(--ink);color:#fff}
+  .fimsep{position:sticky;bottom:0;background:var(--card);margin:16px -12px 0;padding:12px 12px 16px;border-top:1px solid var(--line);z-index:3}
+  .fimsep button{width:100%;min-height:56px;font-size:18px}
+  /* painel do gerente */
+  .hero{background:var(--red);color:#fff;border-radius:14px;padding:16px 18px;margin-bottom:12px}
+  .hero .v{font-family:var(--cond);font-weight:700;font-size:42px;line-height:1}
+  .hero .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+  .hero .chips span{background:rgba(255,255,255,.16);padding:5px 9px;border-radius:6px;font-size:13px}
+  .hero .chips .y{background:var(--yel);color:var(--ink);font-weight:600}
+  .lin{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+  .lin:first-child{border-top:0}
+  .val{font-family:var(--cond);font-weight:700;font-size:22px;white-space:nowrap}
+  details.ferr{background:var(--card);border-radius:14px;margin:14px 0}
+  details.ferr>summary{padding:14px 16px;font-weight:600;font-size:16px;cursor:pointer}
+  details.ferr .lin{padding:10px 16px;align-items:center}
+  details.ferr .lin button{min-height:38px;padding:6px 12px;font-size:14px}
+  .secao{display:flex;justify-content:space-between;align-items:center;margin:20px 4px 8px;gap:8px}
+  .secao b{font-family:var(--cond);font-size:22px;font-weight:700;flex:1}
+  .secao button{min-height:38px;padding:6px 12px;font-size:14px}
 </style>
 </head>
 <body>
@@ -180,7 +252,7 @@ function loadScript(src){ return new Promise((ok, err) => { const s = document.c
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 
 async function initStore(){
-  $('#title').textContent = CFG.nomeLoja ? 'Separação · ' + CFG.nomeLoja : 'Separação de Pedidos';
+  $('#title').textContent = 'Separação';
   if (!CFG.firebase || !CFG.firebase.apiKey){
     S.mode = 'local'; S.admin = true; loadLocal(); S.loaded = true;
     $('#modeBadge').textContent = 'Modo local';
@@ -820,40 +892,50 @@ function render(){
 }
 
 function renderInicio(app){
-  $('#title').textContent = CFG.nomeLoja ? 'Separação · ' + CFG.nomeLoja : 'Separação de Pedidos';
+  $('#title').textContent = 'Separação';
   const lista = [...S.pedidos.values()].sort((a,b) => (b.importadoEm||'').localeCompare(a.importadoEm||'') || a.loja.localeCompare(b.loja));
   const grupos = {};
   lista.forEach(p => { const d = (p.criadoEm||'').slice(0,10); (grupos[d] ||= []).push(p); });
-  let h = `<div class="card"><div class="drop">
-      <div style="font-weight:700;margin-bottom:4px">Importar pick list</div>
-      <div class="mut" style="margin-bottom:12px">A planilha da Be Honest (uma aba por loja) vira um pedido por loja.<br>No computador: arraste a planilha para cá. No Android: no WhatsApp, segure o arquivo › Compartilhar › <b>Separação</b>.</div>
-      <button class="pri" onclick="document.getElementById('file').click()">Escolher planilha</button>
-    </div>
-    ${S.admin ? `<div class="row" style="margin-top:10px;justify-content:space-between"><span class="mut">Tabela de-para Be Honest → Lelê: <b>${S.depara.size}</b> produtos${(()=>{const n=foraTabela().length; return n?` · <a href="#" onclick="mostrarForaTabela();return false" style="color:var(--amber);font-weight:600">${n} fora da tabela</a>`:'';})()}</span><button onclick="document.getElementById('fileDp').click()" style="min-height:36px;padding:6px 12px;font-size:14px">Atualizar tabela</button></div>
-    <div class="row" style="margin-top:8px;justify-content:space-between"><span class="mut">Sugestão de fardo: faltando até <b>${S.cfg.nFardo ?? 2}</b> un. · <a href="#" onclick="editarN();return false" style="color:var(--blue)">alterar</a> · ${S.fardos.size} fardo(s) cadastrado(s)</span><button onclick="go('relatorio')" style="min-height:36px;padding:6px 12px;font-size:14px">📊 Relatório do gerente</button></div>
-    <div class="row" style="margin-top:8px;justify-content:space-between"><span class="mut">Preços cadastrados: <b>${Object.keys(S.cfg.precos||{}).length}</b> · desconto padrão <b>${S.cfg.descPadrao ?? 12}%</b></span><button onclick="document.getElementById('filePr').click()" style="min-height:36px;padding:6px 12px;font-size:14px">Importar preços</button></div>` : ''}
-    </div>`;
+  const ger = S.admin || S.mode !== 'db';
+  const btn = 'style="min-height:38px;padding:6px 12px;font-size:14px"';
+  const ferr = `<details class="ferr"${!lista.length && S.loaded ? ' open' : ''}><summary>${S.admin ? 'Ferramentas do gerente' : 'Importar pick list'}</summary>
+    <div class="lin"><span><b>Importar pick list</b><div class="mut">Planilha da Be Honest. No Android: no WhatsApp, segure o arquivo › Compartilhar › Separação.</div></span><button class="pri" onclick="document.getElementById('file').click()" ${btn}>Escolher</button></div>
+    ${S.admin ? `<div class="lin"><span><b>Tabela de-para</b><div class="mut">${S.depara.size} produtos${(()=>{const n=foraTabela().length; return n?` · <a href="#" onclick="mostrarForaTabela();return false" style="color:var(--amber);font-weight:600">${n} fora da tabela</a>`:'';})()}</div></span><button onclick="document.getElementById('fileDp').click()" ${btn}>Atualizar</button></div>
+    <div class="lin"><span><b>Preços</b><div class="mut">${Object.keys(S.cfg.precos||{}).length} cadastrados · desconto padrão ${S.cfg.descPadrao ?? 12}%</div></span><button onclick="document.getElementById('filePr').click()" ${btn}>Importar</button></div>
+    <div class="lin"><span><b>Fardos</b><div class="mut">Sugerir fardo faltando até ${S.cfg.nFardo ?? 2} un. · ${S.fardos.size} cadastrado(s)</div></span><button onclick="editarN()" ${btn}>Alterar</button></div>
+    <div class="lin"><span><b>Relatório do gerente</b><div class="mut">Histórico dos pedidos</div></span><button onclick="go('relatorio')" ${btn}>Abrir</button></div>` : ''}
+  </details>`;
+  let h = '';
+  const dias = Object.keys(grupos);
+  if (ger && dias.length){
+    const ps0 = grupos[dias[0]], g0 = painelValoresGeral(ps0), a0 = acumulado30();
+    const n = {separando:0, aguardando:0, liberado:0}; let faltas = 0;
+    ps0.forEach(p => { n[statusPedido(p)]++; const r = resumo(p); faltas += r.falta + r.parcial; });
+    h += `<div class="hero"><div class="row" style="justify-content:space-between;align-items:flex-end">
+      <div><div style="font-size:14px;opacity:.92">A cobrar · pick list de ${esc((dias[0]||'').split('-').reverse().slice(0,2).join('/'))}</div><div class="v">${brl(g0.L)}</div></div>
+      <div style="text-align:right"><div style="font-size:13px;opacity:.92">No mês</div><div class="val" style="font-size:20px">${brl(a0.T)}</div></div></div>
+      <div class="chips">${n.separando ? `<span>${n.separando} separando</span>` : ''}${n.aguardando ? `<span class="y">${n.aguardando} para liberar</span>` : ''}${n.liberado ? `<span>${n.liberado} liberado${n.liberado>1?'s':''}</span>` : ''}${faltas ? `<span>${faltas} ${faltas>1?'itens':'item'} com falta</span>` : ''}</div></div>`;
+  }
   if (!S.loaded) h += `<div class="empty mut">Carregando pedidos…</div>`;
-  else if (!lista.length) h += `<div class="empty mut">Nenhum pedido ainda. Importe a pick list acima.</div>`;
+  else if (!lista.length) h += `<div class="empty mut">Nenhum pedido ainda. Importe a pick list abaixo.</div>`;
   for (const [d, ps] of Object.entries(grupos)){
-    const dt = d ? d.split('-').reverse().join('/') : '';
-    const abertos = ps.filter(p => statusPedido(p) !== 'liberado').length;
-    h += `<div class="row" style="margin:18px 2px 8px"><b style="flex:1">Pick list de ${esc(dt)}</b>
-      ${ps.length > 1 ? `<button onclick="go('lote','${esc(d)}')" style="min-height:36px;padding:6px 12px;font-size:14px">Lista consolidada</button>` : ''}
-      ${S.admin || S.mode !== 'db' ? `<button onclick="encerrarDia('${esc(d)}')" style="min-height:36px;padding:6px 12px;font-size:14px;color:var(--red)">Encerrar dia</button>` : ''}</div>`;
-    if (S.admin || S.mode !== 'db'){ const g = painelValoresGeral(ps), a30 = acumulado30();
-      h += `<div class="card" style="padding:8px 10px"><b>💰 Valores do dia por condomínio</b><table style="margin-top:6px"><tr><th>Condomínio</th><th class="num">Total</th><th class="num">Desc.</th><th class="num">A cobrar</th></tr>${g.por.map(([l,m])=>`<tr><td>${esc(l)}<div class="mut">${pctf(m.pct)}%${m.sp?` · <span style="color:var(--amber)">${m.sp} sem preço</span>`:''}</div></td><td class="num">${brl(m.b)}</td><td class="num" style="color:var(--red)">− ${brl(m.d)}</td><td class="num"><b style="font-size:17px">${brl(m.l)}</b>${ac30((a30.por[l]||{}).l||0,(a30.por[l]||{}).n)}</td></tr>`).join('')}<tr><td><b>Total geral</b></td><td class="num"><b>${brl(g.B)}</b></td><td class="num" style="color:var(--red)"><b>− ${brl(g.D)}</b></td><td class="num"><b style="font-size:19px;color:var(--green)">${brl(g.L)}</b>${ac30(a30.T,a30.N)}</td></tr></table><p class="mut" style="margin:6px 0 0;font-size:11px">Valor grande = pedido do dia · valor pequeno = acumulado do mês (desde ${a30.desde.split('-').reverse().join('/')}).</p>${g.sp ? `<p class="mut" style="margin:6px 0 0;color:var(--amber)">⚠ ${g.sp} item(ns) sem preço ficaram fora da conta.</p>` : ''}</div>`; }
+    const dt = d ? d.split('-').reverse().slice(0,2).join('/') : '';
+    h += `<div class="secao"><b>Pedidos de ${esc(dt)}</b>${ps.length > 1 ? `<button onclick="go('lote','${esc(d)}')">Lista consolidada</button>` : ''}</div>`;
     for (const p of ps){
       const r = resumo(p), st = statusPedido(p);
-      const stTxt = {separando:'Separando', aguardando:'Aguardando liberação', liberado:'Liberado'}[st];
+      const stTxt = {separando: r.sepU ? 'Separando' : 'Não começado', aguardando:'Para liberar', liberado:'Liberado'}[st];
+      const v = ger ? valorPedido(p) : null;
       h += `<div class="card pedido" onclick="go('pedido','${esc(p.id)}')">
-        <div class="row"><h3>${esc(p.loja)}</h3><span class="st ${st}">${stTxt}</span></div>
+        <div class="row" style="justify-content:space-between;align-items:baseline;flex-wrap:nowrap"><h3>${esc(p.loja)}</h3>${v && v.liq ? `<span class="val">${brl(v.liq)}</span>` : ''}</div>
         <div class="bar"><i style="width:${r.pct}%"></i></div>
-        <div class="mut">${r.sepU}/${r.pedidoU} unid · ${r.total} itens${r.falta+r.parcial ? ` · <span style="color:var(--red)">${r.falta+r.parcial} com falta</span>` : ''}${r.pend ? ` · ${r.pend} a separar` : ''}${r.extraU ? ` · <span style="color:var(--blue)">+${r.extraU} a mais</span>` : ''} · #${esc(p.picklist)}</div>
-        ${(S.admin || S.mode !== 'db') ? (()=>{ const v = valorPedido(p); return `<div class="mut" style="margin-top:4px">💰 ${brl(v.bruto)} − ${pctf(v.pct)}% (${brl(v.desc)}) = <b style="color:var(--green);font-size:16px">${brl(v.liq)}</b> <span style="font-size:11px">· no mês: ${brl((acumulado30().por[p.loja]||{}).l||0)}</span></div>`; })() : ''}
+        <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="mut">${r.sepU} de ${r.pedidoU} un.${r.pend ? ` · ${r.pend} a separar` : ''}${r.falta+r.parcial ? ` · <b style="color:var(--amber)">${r.falta+r.parcial} com falta</b>` : ''}${r.extraU ? ` · <span style="color:var(--blue)">+${r.extraU}</span>` : ''}</span><span class="st ${st}">${stTxt}</span></div>
       </div>`;
     }
+    if (ger){ const g = painelValoresGeral(ps), a30 = acumulado30();
+      h += `<div class="secao"><b>Valores por condomínio</b></div><div class="card" style="padding:6px 16px">${g.por.map(([l,m])=>`<div class="lin"><span>${esc(l)}${m.sp?`<div class="mut" style="color:var(--amber)">${m.sp} sem preço</div>`:''}</span><span style="text-align:right"><b style="font-size:16px">${brl(m.l)}</b><div class="mut" style="font-size:13px">bruto ${brl(m.b)} · desc. ${pctf(m.pct)}%</div><div class="mut" style="font-size:12px">no mês ${brl((a30.por[l]||{}).l||0)}</div></span></div>`).join('')}<div class="lin"><b>Total</b><span style="text-align:right"><span class="val" style="color:var(--green)">${brl(g.L)}</span><div class="mut" style="font-size:13px">bruto ${brl(g.B)} · desconto ${brl(g.D)}</div></span></div></div>${g.sp ? `<p class="mut" style="margin:6px 4px 0;color:var(--amber)">${g.sp} item(ns) sem preço ficaram fora da conta.</p>` : ''}
+      <div style="text-align:right;margin:8px 0 0"><button class="ghost" onclick="encerrarDia('${esc(d)}')" style="color:var(--red);min-height:38px;font-size:14px">Encerrar o dia ${esc(dt)}</button></div>`; }
   }
+  h += ferr;
   if (S.mode === 'local') h += `<p class="mut" style="text-align:center">Modo local: os dados ficam só neste aparelho. Configure o Firebase (veja o LEIA-ME) para sincronizar celulares e computador.</p>`;
   app.innerHTML = h;
 }
@@ -874,7 +956,7 @@ function renderPedido(app){
       <div class="kpi"><b style="color:var(--green)">${r.ok}</b><span class="mut">completos</span></div>
       <div class="kpi"><b style="color:var(--red)">${r.falta + r.parcial}</b><span class="mut">com falta</span></div></div>
   </div>`;
-  if (!lock) h += `<div class="scan"><div class="scanrow"><input id="scanIn" inputmode="numeric" autocomplete="off" placeholder="Bipe ou digite o código" value="${esc(oldVal)}"><button onclick="abrirCamera()" aria-label="Ler com a câmera">📷</button></div>${oldMsg}</div>`;
+  if (!lock) h += `<div class="scan"><div class="scanrow"><input id="scanIn" inputmode="numeric" autocomplete="off" placeholder="Bipe ou digite o código" value="${esc(oldVal)}"><button class="cam" onclick="abrirCamera()" aria-label="Ler com a câmera"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1D1F24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg></button></div>${oldMsg}</div>`;
   else h += oldMsg.replace('class="msg', 'class="msg hide');
 
   if (st !== 'separando' || lock) h += painelLiberacao(p, r, st);
@@ -900,14 +982,14 @@ function renderPedido(app){
         return `<div class="marcas${pend?' pendente':''}"><span class="mut" style="width:100%">${pend ? '<b style="color:var(--amber)">Qual marca você separou?</b>' : 'Marca separada:'}</span>${ops.map(o => { const on = sel && sel === normEan(o.ean || o.cod); return `<label class="${on?'on':''}"><input type="checkbox" ${on?'checked':''} ${lock?'disabled':''} onchange="escolherMarca('${esc(it.k)}','${esc(o.ean || o.cod)}')"> ${esc(o.desc)}</label>`; }).join('')}${!it.marca && sel ? '<span class="mut">(pelo código bipado)</span>' : ''}</div>`; })()}
       ${(()=>{ if (lock) return ''; const sg = sugestaoFardo(it); return sg ? `<div class="fardo"><span>Faltam ${sg.faltam} para o fardo — sugerido pegar o fardo (${sg.alvo}${sg.fardos>1?' = '+sg.fardos+'×'+sg.Y:''})</span><button onclick="pegarFardo('${esc(it.k)}')">Pegar fardo</button></div>` : ''; })()}
       ${lock ? '' : `<div class="acts">
-        <button onclick="setSep(S.pedidos.get(S.cur),'${esc(it.k)}',${it.qtd})">✓ Tudo (${it.qtd})</button>
-        <button onclick="acrescentar('${esc(it.k)}')">${it.extra>0 ? '+ ' + it.extra + ' a mais ✎' : '+ Acrescentar'}</button>
+        <button onclick="setSep(S.pedidos.get(S.cur),'${esc(it.k)}',${it.qtd})">Completar</button>
+        <button onclick="acrescentar('${esc(it.k)}')">${it.extra>0 ? '+' + it.extra + ' a mais' : '+ A mais'}</button>
         ${s==='ok' ? '' : `<button class="warn" onclick="setSep(S.pedidos.get(S.cur),'${esc(it.k)}',${it.sep},true)">${it.sep ? 'Faltou o resto' : 'Faltou'}</button>`}
         ${it.falta||it.sep||it.extra ? `<button class="ghost" onclick="limparItem('${esc(it.k)}')">Limpar</button>` : ''}
       </div>`}
     </div>`;
   }
-  if (!lock && st === 'separando') h += `<div style="height:8px"></div><button class="pri" style="width:100%" onclick="finalizar(S.pedidos.get(S.cur))">Terminei a separação → enviar para liberação</button>`;
+  if (!lock && st === 'separando') h += `<div class="fimsep"><button class="pri" onclick="finalizar(S.pedidos.get(S.cur))">Terminei, mandar para o gerente</button>${r.pend ? `<div class="mut" style="text-align:center;margin-top:6px">Ainda faltam ${r.pend} itens para separar</div>` : ''}</div>`;
   if (S.admin) h += `<div style="text-align:center;margin:24px 0"><button class="ghost mut" onclick="excluir(S.pedidos.get(S.cur))">Excluir pedido</button></div>`;
   app.innerHTML = h;
 
