@@ -142,7 +142,10 @@
   const fq = (q, un) => un === 'KG' ? String(+(+q).toFixed(3)).replace('.', ',') + ' kg' : String(+q).replace('.', ',') + ' un';
   const real = v => 'R$ ' + (v || 0).toFixed(2).replace('.', ',');
   const dig = s => String(s || '').replace(/\D/g, '');
-  const hoje = () => new Date().toISOString().slice(0, 10);
+  const p2 = n => String(n).padStart(2, '0');
+  const diaL = iso => { const d = iso ? new Date(iso) : new Date(); return isNaN(d) ? '' : d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
+  const horaL = iso => { const d = new Date(iso); return isNaN(d) ? '' : p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+  const hoje = () => diaL();
 
   /* ---------- Custo do dia do hortifruti (gravado pela rotina "CEASA ALTERADO" em config/custosHorti) ---------- */
   BX.custoHorti = {}; BX.subCH = null;
@@ -423,8 +426,8 @@
     assinarMes(); assinar(); assinarHorti(); carregarProdutos();
     // Be Honest: pick list mais recente
     const ps = [...S.pedidos.values()];
-    const dia = ps.map(p => (p.criadoEm || '').slice(0, 10)).sort().pop() || '';
-    const doDia = ps.filter(p => (p.criadoEm || '').slice(0, 10) === dia);
+    const dia = ps.map(p => diaL(p.criadoEm)).sort().pop() || '';
+    const doDia = ps.filter(p => diaL(p.criadoEm) === dia);
     const st = {separando: 0, aguardando: 0, liberado: 0}; let cobrar = 0;
     doDia.forEach(p => { try{ st[statusPedido(p)]++; cobrar += valorPedido(p).liq || 0; }catch(e){} });
     // Baixas do mês
@@ -436,7 +439,7 @@
     const pend = [...BX.pend.values()];
     // Perda por dia
     const hojeD = new Date(); const nDias = new Date(hojeD.getFullYear(), hojeD.getMonth() + 1, 0).getDate();
-    const porDia = Array(nDias).fill(0); perda.forEach(b => { porDia[+b.criadoEm.slice(8, 10) - 1] += val(b) || 0; });
+    const porDia = Array(nDias).fill(0); perda.forEach(b => { porDia[+diaL(b.criadoEm).slice(8, 10) - 1] += val(b) || 0; });
     const mx = Math.max(...porDia, 1);
     // Top 5 perdas
     const tp = {}; perda.forEach(b => { const k = b.cod || b.desc; (tp[k] ||= {desc: b.desc, v: 0, q: 0, un: b.un}); tp[k].v += val(b); tp[k].q += b.qtd; });
@@ -543,7 +546,7 @@
   function renderLista(){
     const el = $('#bxLista'); if (!el) return;
     const todas = [...BX.pend.values()].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
-    const minhas = S.admin ? todas : todas.filter(b => b.func === BX.func && b.criadoEm.slice(0, 10) === hoje());
+    const minhas = S.admin ? todas : todas.filter(b => b.func === BX.func && diaL(b.criadoEm) === hoje());
     let h = '';
     if (S.admin){
       const tot = t => todas.filter(b => b.tipo === t).reduce((a, b) => [a[0] + 1, a[1] + custoDe(b) * b.qtd], [0, 0]);
@@ -561,7 +564,7 @@
     if (!minhas.length) h += `<div class="mut" style="padding:8px 2px">Nenhum ainda.</div>`;
     h += minhas.map(b => `<div class="item ${b.tipo === 'PERDA' ? 'falta' : 'and'}">
       <div><div class="d">${esc(b.desc)}</div>
-      <div class="e">${fq(b.qtd, b.un)} · ${b.tipo === 'PERDA' ? 'Perda · ' + (MOTIVOS[b.motivo] || '') : 'Uso e consumo'}${S.admin ? ' · ' + esc(b.func) + ' · ' + b.criadoEm.slice(8, 10) + '/' + b.criadoEm.slice(5, 7) : ' · ' + b.criadoEm.slice(11, 16)}${b.fora ? ' · <span style="color:var(--amber)">fora da tabela</span>' : ''}</div></div>
+      <div class="e">${fq(b.qtd, b.un)} · ${b.tipo === 'PERDA' ? 'Perda · ' + (MOTIVOS[b.motivo] || '') : 'Uso e consumo'}${S.admin ? ' · ' + esc(b.func) + ' · ' + diaL(b.criadoEm).slice(8, 10) + '/' + diaL(b.criadoEm).slice(5, 7) : ' · ' + horaL(b.criadoEm)}${b.fora ? ' · <span style="color:var(--amber)">fora da tabela</span>' : ''}</div></div>
       <button class="ghost" onclick="BX.apagar('${b.id}')" aria-label="Apagar" style="color:var(--red)">✕</button></div>`).join('');
     if (!S.admin) h += `<p class="mut" style="text-align:center;margin-top:14px">Lançando como <b>${esc(BX.func || '—')}</b> · <a href="#" onclick="BX.trocarNome();return false" style="color:var(--blue)">trocar</a></p>`;
     el.innerHTML = h;
@@ -619,7 +622,7 @@
       return;
     }
     const hj = hoje();
-    const doDia = [...HZ.mes.values()].filter(e => e.criadoEm.slice(0, 10) === hj).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+    const doDia = [...HZ.mes.values()].filter(e => diaL(e.criadoEm) === hj).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
     const tot = {}; doDia.forEach(e => { const k = e.cod || e.desc; (tot[k] ||= {desc: e.desc, un: e.un, q: 0}); tot[k].q += e.qtd; });
     let h = `<div class="row" style="margin-bottom:8px"><span class="mut" style="flex:1">Pesando como <b>${esc(quem())}</b></span>${HZ.sess ? `<button onclick="HZ.sair()" style="min-height:36px;padding:6px 12px;font-size:14px">Sair</button>` : ''}</div>`;
     if (HZ.prod){
@@ -641,7 +644,7 @@
     h += `<div class="cat">Recebido hoje</div>`;
     const tl = Object.values(tot);
     h += tl.length ? `<div class="card" style="padding:8px 10px"><table>${tl.map(t => `<tr><td>${esc(t.desc)}</td><td class="num"><b>${fq(t.q, t.un)}</b></td></tr>`).join('')}</table></div>` : '<div class="mut" style="padding:6px 2px">Nenhuma pesagem hoje.</div>';
-    h += doDia.map(e => `<div class="item and"><div><div class="d">${esc(e.desc)}</div><div class="e">${fq(e.qtd, e.un)} · ${esc(e.func)} · ${e.criadoEm.slice(11, 16)}</div></div>
+    h += doDia.map(e => `<div class="item and"><div><div class="d">${esc(e.desc)}</div><div class="e">${fq(e.qtd, e.un)} · ${esc(e.func)} · ${horaL(e.criadoEm)}</div></div>
       ${(S.admin || e.func === quem()) ? `<button class="ghost" onclick="HZ.apagar('${e.id}')" style="color:var(--red)" aria-label="Apagar">✕</button>` : '<span></span>'}</div>`).join('');
     if (S.admin){
       h += `<div class="card" style="margin-top:14px"><b>Conferentes com PIN</b>
@@ -680,7 +683,7 @@
     return `<div class="card"><b>🥬 Hortifruti · recebido x perdido no mês</b>
       <table style="margin-top:6px"><tr><th>Produto</th><th class="num">Recebido</th><th class="num">Perdido</th><th class="num">% perda</th><th class="num">Custo real</th></tr>
       ${lin.slice(0, 12).map(x => `<tr><td>${esc(x.desc.replace(/ KG$/, ''))}</td><td class="num">${fq(x.r, x.un)}</td><td class="num">${fq(x.p, x.un)}</td><td class="num"><b style="color:${cor(x.pct)}">${x.pct.toFixed(1).replace('.', ',')}%</b></td><td class="num">${x.custo ? real(x.custo / Math.max(0.01, 1 - x.pct / 100)) + (x.un === 'KG' ? '/kg' : '') : '—'}</td></tr>`).join('')}</table>
-      <p class="mut" style="margin:8px 0 0">${BX.custoHortiEm ? 'Custo do hortifruti atualizado pela CEASA em ' + BX.custoHortiEm.slice(8, 10) + '/' + BX.custoHortiEm.slice(5, 7) + '. ' : ''}Custo real = custo ÷ (1 − % de perda): é o quanto cada kg vendido realmente custa. <span style="color:var(--red)">Vermelho</span> (10% ou mais) indica que vale rever o preço ou a compra.</p></div>`;
+      <p class="mut" style="margin:8px 0 0">${BX.custoHortiEm ? 'Custo do hortifruti atualizado pela CEASA em ' + diaL(BX.custoHortiEm).slice(8, 10) + '/' + diaL(BX.custoHortiEm).slice(5, 7) + '. ' : ''}Custo real = custo ÷ (1 − % de perda): é o quanto cada kg vendido realmente custa. <span style="color:var(--red)">Vermelho</span> (10% ou mais) indica que vale rever o preço ou a compra.</p></div>`;
   }
 
   /* ---------- Ações chamadas pelo HTML ---------- */
