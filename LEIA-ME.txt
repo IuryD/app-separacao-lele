@@ -280,3 +280,6 @@ v38 (03/12/2026) — horário de Brasília na perda/uso e consumo e no horti
 - A hora dos lançamentos aparecia 3 horas adiantada (mostrava o horário UTC gravado no banco). Agora mostra a hora local do aparelho.
 - "Lançamentos de hoje", o dia do gráfico do mês e o recebimento do horti também usam o dia local (antes, depois das 21h contava como o dia seguinte).
 - Nada mudou no banco de dados: continua gravando em UTC (ISO), só a exibição foi corrigida.
+
+v39 (04/12/2026) — alface = 221
+- Lançamento digitado como "ALFACE" (alface crespa, americana etc.) agora cai no 221 FOLHAS DIVERSAS, com custo, em vez de ficar fora da tabela.
