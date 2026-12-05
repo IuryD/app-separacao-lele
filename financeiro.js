@@ -97,7 +97,8 @@
       return;
     }
     if (!(v > 0)) return;
-    const t = tituloDoPedido(p, S.lib.get(p.id), v);
+    const lb = S.lib.get(p.id); if (diaDe((lb && lb.em) || new Date().toISOString()) <= NF_ATE) return;   // até 04/12 a venda já entrou pela NF
+    const t = tituloDoPedido(p, lb, v);
     FIN.docs.set(id, {id, ...t});
     S.db.collection(COL).doc(id).set(t).catch(e => toast('Financeiro: não gravei o título de ' + p.loja + ' (' + (e.code || e.message) + ').', 'warn'));
   };
@@ -108,7 +109,7 @@
     const lim = new Date(Date.now() - 150 * 864e5).toISOString();
     for (const p of S.pedidos.values()){ const lb = S.lib.get(p.id); if (lb && (lb.em || '') >= lim && !FIN.docs.has('P_' + p.id)) FIN.aoLiberar(p); }
     for (const [id, h] of (S.hist || new Map())){
-      if (!h || !h.liberadoEm || h.liberadoEm < lim || !h.valor || !(h.valor.liq > 0) || FIN.docs.has('P_' + id) || S.pedidos.has(id)) continue;
+      if (!h || !h.liberadoEm || h.liberadoEm < lim || diaDe(h.liberadoEm) <= NF_ATE || !h.valor || !(h.valor.liq > 0) || FIN.docs.has('P_' + id) || S.pedidos.has(id)) continue;
       const t = tituloDoPedido({id, picklist: h.picklist, loja: h.loja}, {em: h.liberadoEm}, h.valor.liq);
       FIN.docs.set('P_' + id, {id: 'P_' + id, ...t});
       S.db.collection(COL).doc('P_' + id).set(t).catch(() => {});
@@ -117,7 +118,7 @@
   // vendas do histórico de antes do financeiro (sem data de liberação gravada)
   function semTitulo(){
     const lim = new Date(Date.now() - 150 * 864e5).toISOString();
-    return [...(S.hist || new Map()).entries()].filter(([id, h]) => h && !('liberadoEm' in h) && h.finalizadoEm && h.finalizadoEm >= lim && (h.data || '') > PAGO_ATE && h.valor && h.valor.liq > 0 && !FIN.docs.has('P_' + id) && !S.pedidos.has(id))
+    return [...(S.hist || new Map()).entries()].filter(([id, h]) => h && !('liberadoEm' in h) && h.finalizadoEm && h.finalizadoEm >= lim && (h.data || '') > NF_ATE && h.valor && h.valor.liq > 0 && !FIN.docs.has('P_' + id) && !S.pedidos.has(id))
       .map(([id, h]) => ({id, ...h})).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
   }
   async function gerarAntigos(){
@@ -145,18 +146,47 @@
     [264,'2026-11-03',907.28],[265,'2026-11-03',301.98],[266,'2026-11-03',806.31],[267,'2026-11-03',748.99],
     [268,'2026-11-05',541.30],[269,'2026-11-05',785.34],[270,'2026-11-05',758.83],[271,'2026-11-05',1067.66],
     [272,'2026-11-06',459.31],[273,'2026-11-06',292.47]];
+  // NFs emitidas para a Be Honest depois da 273 (tiradas do Avanço em 04/12/2026, série 2, todas autorizadas). A 282 não existe para a Be Honest.
+  // Ficam EM ABERTO. Até 04/12 a fonte é a NF; pedidos liberados até essa data não geram título (senão contaria duas vezes).
+  const NF_ATE = '2026-12-04';
+  const NFS_ABERTAS = [
+    [274,'2026-11-10',1190.95],[275,'2026-11-10',1950.67],[276,'2026-11-10',1167.17],[277,'2026-11-10',1565.75],
+    [278,'2026-11-11',1028.84],[279,'2026-11-11',635.79],[280,'2026-11-11',853.68],[281,'2026-11-11',585.22],
+    [283,'2026-11-12',427.01],[284,'2026-11-12',493.24],[285,'2026-11-12',496.06],[286,'2026-11-12',1028.93],
+    [287,'2026-11-13',496.52],[288,'2026-11-13',421.53],[289,'2026-11-16',1283.83],[290,'2026-11-16',1390.65],
+    [291,'2026-11-16',939.76],[292,'2026-11-16',1769.29],[293,'2026-11-17',432.07],[294,'2026-11-17',876.71],
+    [295,'2026-11-17',770.35],[296,'2026-11-17',1083.94],[297,'2026-11-19',594.6],[298,'2026-11-19',212.46],
+    [299,'2026-11-19',1032.48],[300,'2026-11-19',620.08],[301,'2026-11-19',734.02],[302,'2026-11-23',1127.55],
+    [303,'2026-11-23',2108.78],[304,'2026-11-23',1025.89],[305,'2026-11-23',867.89],[306,'2026-11-24',987.3],
+    [307,'2026-11-24',1017.27],[308,'2026-11-24',785.24],[309,'2026-11-24',287.71],[310,'2026-11-26',524.41],
+    [311,'2026-11-26',671.9],[312,'2026-11-26',717.86],[313,'2026-11-26',1336.55],[314,'2026-11-27',519.22],
+    [315,'2026-11-27',674.94],[316,'2026-11-30',1253.82],[317,'2026-11-30',792.01],[318,'2026-11-30',1859.89],
+    [319,'2026-11-30',735.49],[320,'2026-12-01',306.36],[321,'2026-12-01',586.35],[322,'2026-12-01',708.19],
+    [323,'2026-12-01',1299.76],[324,'2026-12-03',429.72],[325,'2026-12-03',1072.11],[326,'2026-12-03',737.43],
+    [327,'2026-12-03',444.65],[328,'2026-12-04',395.14],[329,'2026-12-04',355]];
   let semeando = false;
   async function semearPagas(){
-    if (semeando || !FIN.ok || !S.admin || !S.db || (S.cfg && S.cfg.finSeedNf273)) return;
+    if (semeando || !FIN.ok || !S.admin || !S.db || (S.cfg && S.cfg.finSeedNf329)) return;
     semeando = true;
     const agora = new Date().toISOString(), b = S.db.batch(); let n = 0;
+    // loja: acha no histórico/pedidos do app a venda do mesmo dia (±1) com o mesmo valor
+    const vendas = [...[...(S.hist || new Map()).values()].filter(h => h && h.valor).map(h => ({d: h.data || '', v: h.valor.liq, l: h.loja})),
+                    ...[...S.pedidos.values()].map(p => { let v = 0; try{ v = valorPedido(p).liq; }catch(e){} return {d: diaDe(p.criadoEm), v, l: p.loja}; })];
+    const usadas = new Set();
+    const lojaDe = (dia, v) => { const i = vendas.findIndex((x, k) => !usadas.has(k) && Math.abs((x.v || 0) - v) < 0.05 && Math.abs(diasAte(x.d || dia) - diasAte(dia)) <= 1); if (i < 0) return 'Be Honest'; usadas.add(i); return vendas[i].l || 'Be Honest'; };
+    for (const [nf, dia, v] of NFS_ABERTAS){
+      const id = 'NF_' + nf; if (FIN.docs.has(id)) continue;
+      const t = {tipo: 'titulo', origem: 'nf', pedidoId: '', picklist: '', loja: lojaDe(dia, v), codPdv: '', dataVenda: dia, venc: somaDias(dia, 20),
+        valor: v, valorApp: null, pago: 0, quitado: false, nf: String(nf), obs: '', editado: false, criadoEm: agora, em: agora, por: quem()};
+      b.set(S.db.collection(COL).doc(id), t); n++;
+    }
     for (const [nf, dia, v] of NFS_PAGAS){
       const id = 'NF_' + nf; if (FIN.docs.has(id)) continue;
       const t = {tipo: 'titulo', origem: 'nf-paga', pedidoId: '', picklist: '', loja: 'Be Honest', codPdv: '', dataVenda: dia, venc: somaDias(dia, 20),
         valor: v, valorApp: null, pago: v, quitado: true, nf: String(nf), obs: 'pago (lista de 04/12/2026)', editado: false, criadoEm: agora, em: agora, por: quem()};
       b.set(S.db.collection(COL).doc(id), t); n++;
     }
-    try{ if (n) await b.commit(); if (typeof salvarCfg === 'function') await salvarCfg({finSeedNf273: true}); if (n) toast('Financeiro: ' + n + ' NFs pagas (246 a 273) registradas.', 'ok'); }
+    try{ if (n) await b.commit(); if (typeof salvarCfg === 'function') await salvarCfg({finSeedNf273: true, finSeedNf329: true}); if (n) toast('Financeiro: NFs do Avanço registradas (246 a 273 pagas, 274 a 329 em aberto).', 'ok'); }
     catch(e){ semeando = false; }
   }
 
