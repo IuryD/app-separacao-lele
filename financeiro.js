@@ -75,6 +75,9 @@
     return r;
   }
 
+  // o pedido já tem título? (o do próprio pedido P_<id> ou uma NF ligada a ele)
+  const temTitulo = pid => FIN.docs.has('P_' + pid) || [...FIN.docs.values()].some(d => d.tipo === 'titulo' && d.pedidoId === pid);
+
   /* ---------- Pedido liberado vira título ---------- */
   function tituloDoPedido(p, lib, valorLiq){
     const dia = diaDe((lib && lib.em) || new Date().toISOString());
@@ -88,6 +91,7 @@
     if (!S.db || !S.admin || !p) return;
     let v = 0; try{ v = valorPedido(p).liq; }catch(e){ return; }
     const id = 'P_' + p.id, ja = FIN.docs.get(id);
+    if (!ja && temTitulo(p.id)) return;   // já entrou pela NF
     if (ja){
       // liberado de novo (depois de "Desfazer liberação"): atualiza o valor se ainda não foi pago nem corrigido à mão
       if (!ja.editado && !(ja.pago > 0) && Math.abs((ja.valor || 0) - v) > 0.009){
@@ -107,9 +111,9 @@
     if (!FIN.ok || !S.admin || !S.db) return;
     // só olha os últimos 150 dias: título pago há mais tempo não é baixado e não pode ser recriado
     const lim = new Date(Date.now() - 150 * 864e5).toISOString();
-    for (const p of S.pedidos.values()){ const lb = S.lib.get(p.id); if (lb && (lb.em || '') >= lim && !FIN.docs.has('P_' + p.id)) FIN.aoLiberar(p); }
+    for (const p of S.pedidos.values()){ const lb = S.lib.get(p.id); if (lb && (lb.em || '') >= lim && !temTitulo(p.id)) FIN.aoLiberar(p); }
     for (const [id, h] of (S.hist || new Map())){
-      if (!h || !h.liberadoEm || h.liberadoEm < lim || diaDe(h.liberadoEm) <= NF_ATE || !h.valor || !(h.valor.liq > 0) || FIN.docs.has('P_' + id) || S.pedidos.has(id)) continue;
+      if (!h || !h.liberadoEm || h.liberadoEm < lim || diaDe(h.liberadoEm) <= NF_ATE || !h.valor || !(h.valor.liq > 0) || temTitulo(id) || S.pedidos.has(id)) continue;
       const t = tituloDoPedido({id, picklist: h.picklist, loja: h.loja}, {em: h.liberadoEm}, h.valor.liq);
       FIN.docs.set('P_' + id, {id: 'P_' + id, ...t});
       S.db.collection(COL).doc('P_' + id).set(t).catch(() => {});
@@ -118,7 +122,7 @@
   // vendas do histórico de antes do financeiro (sem data de liberação gravada)
   function semTitulo(){
     const lim = new Date(Date.now() - 150 * 864e5).toISOString();
-    return [...(S.hist || new Map()).entries()].filter(([id, h]) => h && !('liberadoEm' in h) && h.finalizadoEm && h.finalizadoEm >= lim && (h.data || '') > NF_ATE && h.valor && h.valor.liq > 0 && !FIN.docs.has('P_' + id) && !S.pedidos.has(id))
+    return [...(S.hist || new Map()).entries()].filter(([id, h]) => h && !('liberadoEm' in h) && h.finalizadoEm && h.finalizadoEm >= lim && (h.data || '') > NF_ATE && h.valor && h.valor.liq > 0 && !temTitulo(id) && !S.pedidos.has(id))
       .map(([id, h]) => ({id, ...h})).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
   }
   async function gerarAntigos(){
@@ -410,6 +414,36 @@
       el.innerHTML = L.length ? `<div class="card" style="padding:6px 10px"><table><tr><th>Loja</th><th class="num">Em aberto</th><th class="num">Vencido</th><th class="num">Pago no mês</th></tr>${L.map(([l, m]) => `<tr data-loja="${esc(l)}" style="cursor:pointer"><td><b>${esc(l)}</b><div class="mut" style="font-size:11px">${m.n} título(s)${m.ult ? ' · último pgto ' + dataBR(m.ult) : ''}</div></td><td class="num">${real(m.ab)}</td><td class="num" style="${m.ve ? 'color:var(--red);font-weight:700' : ''}">${real(m.ve)}</td><td class="num">${real(m.mes)}</td></tr>`).join('')}</table></div><p class="mut">Toque na loja para ver só os títulos dela.</p>` : '<p class="mut">Nada ainda.</p>';
     }
   }
+
+  /* ---------- NF-e emitida: entra como título em aberto ---------- */
+  // Chamado pela rotina de emissão da NF-e (Claude, logo após "Autorizado o uso"), com o app aberto e o gerente logado:
+  //   await FIN.registrarNF({nf: 330, valor: 812.40, dia: '2026-12-05', loja: 'ROYAL PARK RESIDENCE', pedidoId: 'ABC123'})
+  // Se o pedido já virou título na liberação, só grava o nº da NF e o valor da nota nele (não duplica).
+  FIN.registrarNF = async function({nf, valor, dia, loja, pedidoId} = {}){
+    if (!S.db || !S.admin) throw new Error('entre como gerente no app');
+    nf = String(nf || '').replace(/\D/g, ''); valor = r2(typeof valor === 'string' ? num(valor) : valor);
+    if (!nf || !(valor > 0)) throw new Error('informe nf e valor');
+    dia = dia || hojeISO();
+    assinar(); for (let i = 0; i < 40 && !FIN.ok; i++) await new Promise(r => setTimeout(r, 250));
+    if (!FIN.ok) throw new Error(FIN.aviso || 'financeiro não carregou');
+    const agora = new Date().toISOString();
+    const ja = [...FIN.docs.values()].find(d => d.tipo === 'titulo' && (d.nf === nf || d.id === 'NF_' + nf));
+    const doPed = pedidoId ? (FIN.docs.get('P_' + pedidoId) || [...FIN.docs.values()].find(d => d.tipo === 'titulo' && d.pedidoId === pedidoId)) : null;
+    const alvo = ja || doPed;
+    if (alvo){
+      const up = {nf, valor, editado: alvo.valorApp != null && Math.abs(alvo.valorApp - valor) > 0.009, quitado: r2(valor - (alvo.pago || 0)) <= 0.009, em: agora};
+      if (loja && (!alvo.loja || alvo.loja === 'Be Honest')) up.loja = loja;
+      if (pedidoId && !alvo.pedidoId) up.pedidoId = pedidoId;
+      await S.db.collection(COL).doc(alvo.id).update(up); FIN.docs.set(alvo.id, {...alvo, ...up}); redesenhar();
+      return {id: alvo.id, acao: 'atualizado', venc: alvo.venc, valor};
+    }
+    let pick = '';
+    if (pedidoId){ const p = S.pedidos.get(pedidoId); pick = (p && p.picklist) || ''; if (!loja && p) loja = p.loja; }
+    const t = {tipo: 'titulo', origem: 'nf', pedidoId: pedidoId || '', picklist: pick, loja: loja || 'Be Honest', codPdv: '', dataVenda: dia, venc: somaDias(dia, prazo()),
+      valor, valorApp: null, pago: 0, quitado: false, nf, obs: '', editado: false, criadoEm: agora, em: agora, por: quem()};
+    await S.db.collection(COL).doc('NF_' + nf).set(t); FIN.docs.set('NF_' + nf, {id: 'NF_' + nf, ...t}); redesenhar();
+    return {id: 'NF_' + nf, acao: 'criado', venc: t.venc, valor};
+  };
 
   FIN.pagar = registrarPagamento;
   FIN.cobrar = cobrar;

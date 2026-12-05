@@ -305,3 +305,7 @@ v41-v42 (04/12/2026, cache separacao-v42) — projeto Be Honest — financeiro
 - Vendas do histórico até 06/11 não geram título (já pagas). Tudo depois de 06/11 = em aberto.
 - NFs 274 a 329 (10/11 a 04/12/2026, série 2, tiradas do Avanço em 04/12) entram uma vez como títulos EM ABERTO (docs NF_274 ... NF_329; a 282 não existe para a Be Honest). A loja é achada pelo valor e dia no histórico do app; sem par, fica "Be Honest".
 - Pedidos liberados até 04/12 não geram título (a venda já está pela NF). A partir de 05/12 cada pedido liberado vira título sozinho. Se quiser, anotar o nº da NF tocando no título.
+
+v43 (05/12/2026, cache separacao-v43) — projeto Be Honest — NF-e entra no financeiro
+- FIN.registrarNF({nf, valor, dia, loja, pedidoId}): chamado pela rotina de emissão da NF-e logo após a autorização. Se o pedido já tem título (liberação), grava nele o nº e o valor da nota; senão cria o título NF_<nº> em aberto (vencimento = dia + prazo).
+- Pedido ligado a uma NF não gera título de novo na liberação (não duplica).

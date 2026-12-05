@@ -1,6 +1,6 @@
 // Service worker: deixa o app abrir mesmo com internet fraca no estoque.
 // Sempre tenta a versão nova primeiro; se não tiver internet, usa a cópia salva.
-const CACHE = 'separacao-v42';
+const CACHE = 'separacao-v43';
 const ARQUIVOS = ['./', './index.html', './config.js', './baixas.js', './contagem.js', './validade.js', './financeiro.js', './logo-lele.png', './logo-lele-branca.png', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
