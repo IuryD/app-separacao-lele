@@ -301,7 +301,7 @@
     const r = BX.porDesc.get(d) || BX.porDesc.get(d + ' KG') || BX.porDesc.get(d.replace(/ KG$/, '')) || RAPIDOS.find(x => x.desc === d || x.desc === d + ' KG');
     if (r) return r;
     // Apelidos confirmados pelo gerente: alface (qualquer tipo) = 221 FOLHAS DIVERSAS
-    const APELIDO = [[/^ALFACE\b/, '221']];
+    const APELIDO = [[/^ALFACE\b/, '221'], [/^OVOS?( BRANCOS?| VERMELHOS?)?( UN| UNID| UNIDADE| AVULSO)?$/, '333']];
     for (const [re, cod] of APELIDO) if (re.test(d)) { const x = BX.porCod.get(cod) || RAPIDOS.find(y => y.cod === cod); if (x) return x; }
     // Nome curto de hortifruti/padaria/açougue (ex.: "BROCOLIS" -> BROCOLIS JAPONES UN): só se houver um botão que começa assim
     const ini = RAPIDOS.filter(x => x.desc.startsWith(d + ' '));
