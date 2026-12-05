@@ -778,6 +778,7 @@ async function liberar(p){
       catch(e){ S.lib.delete(p.id); toast('Só o gerente pode liberar. Toque em "Separador · entrar" no topo e entre com seu e-mail.', 'err'); render(); return; }
       salvarHist([p]);
     } else { salvarHist([p]); saveLocal(); }
+    try{ if (window.FIN) FIN.aoLiberar(p); }catch(e){}   // financeiro: vira título a receber (financeiro.js)
     toast('Pedido liberado. Copie os códigos para lançar no sistema.', 'ok'); render();
   });
 }
@@ -816,7 +817,7 @@ function resumoHist(p){
   const r = resumo(p);
   const dur = (p.inicioEm && p.finalizadoEm) ? Math.max(0, (new Date(p.finalizadoEm) - new Date(p.inicioEm)) / 60000) : null;
   return { id: p.id, loja: p.loja, picklist: p.picklist, data: (p.criadoEm||'').slice(0,10), inicioEm: p.inicioEm || null, finalizadoEm: p.finalizadoEm || null,
-    durMin: dur === null ? null : Math.round(dur*10)/10, itens: r.total, pedidoU: r.pedidoU, sepU: r.sepU, extraU: r.extraU, valor: (()=>{ const v = valorPedido(p); return {bruto: v.bruto, pct: v.pct, desc: v.desc, liq: v.liq, semPreco: v.semPreco}; })(),
+    durMin: dur === null ? null : Math.round(dur*10)/10, liberadoEm: (S.lib.get(p.id) || {}).em || null, itens: r.total, pedidoU: r.pedidoU, sepU: r.sepU, extraU: r.extraU, valor: (()=>{ const v = valorPedido(p); return {bruto: v.bruto, pct: v.pct, desc: v.desc, liq: v.liq, semPreco: v.semPreco}; })(),
     faltas: p.itens.filter(it => it.sep < it.qtd).map(it => ({ean: normEan(it.ean), desc: it.desc, qtd: it.qtd, falta: it.qtd - it.sep})),
     extras: p.itens.filter(it => it.extra > 0).map(it => ({ean: normEan(it.ean), desc: it.desc, extra: it.extra})) };
 }
@@ -1211,5 +1212,6 @@ checarCompartilhado();
 <script src="baixas.js"></script>
 <script src="contagem.js"></script>
 <script src="validade.js"></script>
+<script src="financeiro.js"></script>
 </body>
 </html>

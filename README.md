@@ -10,6 +10,7 @@ O app (https://iuryd.github.io/app-separacao-lele/ — antes no Netlify, capable
 5. Quem é dono de quê:
    - `index.html` → separação / Be Honest
    - `baixas.js` → tela inicial, painel do gerente, perda e uso e consumo, recebimento do hortifruti
+   - `financeiro.js` → financeiro da Be Honest (contas a receber, pagamentos), só gerente
    - `firestore.rules` → cópia das regras publicadas no Firebase
 
 ## Versão atual

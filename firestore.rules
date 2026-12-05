@@ -78,5 +78,10 @@ service cloud.firestore {
       allow read, create, update: if logado();
       allow delete: if gerente();
     }
+
+    // Financeiro (contas a receber da Be Honest: títulos e pagamentos): só o gerente.
+    match /financeiro/{id} {
+      allow read, write: if gerente();
+    }
   }
 }

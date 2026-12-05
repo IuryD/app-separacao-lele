@@ -283,3 +283,18 @@ v38 (03/12/2026) — horário de Brasília na perda/uso e consumo e no horti
 
 v39 (04/12/2026) — alface = 221
 - Lançamento digitado como "ALFACE" (alface crespa, americana etc.) agora cai no 221 FOLHAS DIVERSAS, com custo, em vez de ficar fora da tabela.
+
+v40 (04/12/2026, cache separacao-v40) — projeto Be Honest — FINANCEIRO (contas a receber)
+- Nova aba "Financeiro" na tela inicial, SÓ PARA O GERENTE. Link direto: .../#financeiro · Código: financeiro.js (carregado depois do validade.js).
+- Cada pedido liberado vira um título a receber: loja, data da liberação, valor já com desconto, vencimento = liberação + 30 dias
+  ("mudar prazo" no rodapé vale para os próximos títulos; fica em config/geral.prazoFin).
+- Tocar no título: corrigir valor (ex.: valor da NF-e; mostra "app R$ x ≠ NF R$ y" quando difere), nº da NF, vencimento, observação.
+  "Lançar título à mão" para venda que não passou pelo app.
+- "Registrar pagamento": valor e data do PIX e quais títulos ele paga. O app sugere sozinho (título com o valor exato, ou todos de uma loja
+  que somam o valor, ou os mais antigos) e confere na hora: bate certinho / pagou a menos (último título fica parcial) / pagou a mais (sobra anotada).
+- Abas: A receber (por vencimento) · Por loja (aberto, vencido, pago no mês) · Pagamentos (conferência de cada PIX; dá para apagar) · Pagos.
+- Botão "Cobrar no WhatsApp": mensagem com os títulos vencidos/vencendo (ou todos em aberto), por loja, com total.
+- Lembrete: na tela inicial, uma vez por dia, aviso quando tem título vencido; o atalho mostra o total a receber e os vencidos.
+- Vendas de antes do financeiro (histórico do relatório): cartão "Criar os títulos" na aba A receber (vencimento = fim da separação + prazo).
+- index.html: "Liberar pedido" chama FIN.aoLiberar(p); o histórico passa a gravar liberadoEm.
+- Dados: coleção "financeiro" (tipo "titulo" e tipo "pagamento"). PRECISA publicar a regra "financeiro" no Firebase (cópia em firestore.rules).
