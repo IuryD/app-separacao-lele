@@ -309,3 +309,5 @@ v41-v42 (04/12/2026, cache separacao-v42) — projeto Be Honest — financeiro
 v43 (05/12/2026, cache separacao-v43) — projeto Be Honest — NF-e entra no financeiro
 - FIN.registrarNF({nf, valor, dia, loja, pedidoId}): chamado pela rotina de emissão da NF-e logo após a autorização. Se o pedido já tem título (liberação), grava nele o nº e o valor da nota; senão cria o título NF_<nº> em aberto (vencimento = dia + prazo).
 - Pedido ligado a uma NF não gera título de novo na liberação (não duplica).
+
+v44 (05/12/2026) — aba Pagos mostra até 500, da venda mais nova para a mais antiga. Histórico pago (jun a out/2026, 182 títulos) carregado direto no Firestore em 05/12.

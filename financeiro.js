@@ -397,8 +397,8 @@
       let L = abertos(); if (FIN.loja) L = L.filter(t => t.loja === FIN.loja);
       el.innerHTML = filtroLoja + avisoAnt + (L.length ? L.map(cartao).join('') : '<p class="mut">Nada em aberto. 👍</p>');
     } else if (FIN.filtro === 'pago'){
-      let L = titulos().filter(t => saldo(t) <= 0.009).sort((a, b) => (b.em || '').localeCompare(a.em || '')); if (FIN.loja) L = L.filter(t => t.loja === FIN.loja);
-      el.innerHTML = filtroLoja + (L.length ? L.slice(0, 150).map(cartao).join('') : '<p class="mut">Nenhum título pago nos últimos 180 dias.</p>');
+      let L = titulos().filter(t => saldo(t) <= 0.009).sort((a, b) => (b.dataVenda || '').localeCompare(a.dataVenda || '')); if (FIN.loja) L = L.filter(t => t.loja === FIN.loja);
+      el.innerHTML = filtroLoja + (L.length ? L.slice(0, 500).map(cartao).join('') : '<p class="mut">Nenhum título pago nos últimos 180 dias.</p>');
     } else if (FIN.filtro === 'pag'){
       const L = pagamentos();
       el.innerHTML = L.length ? L.map(p => { const errado = p.falta > 0.009 || p.sobra > 0.009;
