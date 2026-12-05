@@ -298,3 +298,8 @@ v40 (04/12/2026, cache separacao-v40) — projeto Be Honest — FINANCEIRO (cont
 - Vendas de antes do financeiro (histórico do relatório): cartão "Criar os títulos" na aba A receber (vencimento = fim da separação + prazo).
 - index.html: "Liberar pedido" chama FIN.aoLiberar(p); o histórico passa a gravar liberadoEm.
 - Dados: coleção "financeiro" (tipo "titulo" e tipo "pagamento"). PRECISA publicar a regra "financeiro" no Firebase (cópia em firestore.rules).
+
+v41 (04/12/2026, cache separacao-v41) — projeto Be Honest — financeiro
+- Prazo padrão da Be Honest passa a 20 dias (era 30): é o prazo das NFs 246 a 273 (venda + 20 dias).
+- NFs 246 a 273 (vendas de 26/10 a 06/11/2026, lista enviada em 04/12) entram uma vez como títulos PAGOS, loja "Be Honest" (docs NF_246 ... NF_273; config/geral.finSeedNf273 marca que já foi feito).
+- Vendas do histórico até 06/11 não geram título (já pagas). Tudo depois de 06/11 = em aberto.

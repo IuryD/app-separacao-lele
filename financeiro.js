@@ -4,7 +4,7 @@
    <script src="financeiro.js"></script>
 
    - Cada pedido LIBERADO vira um título a receber (loja, data, valor já com
-     desconto) com vencimento = data da liberação + prazo (padrão 30 dias).
+     desconto) com vencimento = data da liberação + prazo (padrão 20 dias).
    - O gerente pode corrigir o valor (ex.: valor da NF-e), o nº da NF e o vencimento,
      e lançar títulos à mão (venda que não passou pelo app).
    - "Registrar pagamento": valor e data do PIX e quais títulos ele paga.
@@ -33,7 +33,7 @@
   const somaDias = (iso, n) => { const [a, m, d] = iso.split('-').map(Number); return isoLocal(new Date(a, m - 1, d + n)); };
   const diasAte = iso => { const [a, m, d] = iso.split('-').map(Number); const h = new Date(); return Math.round((new Date(a, m - 1, d) - new Date(h.getFullYear(), h.getMonth(), h.getDate())) / 864e5); };
   const dataBR = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(2, 4) : '';
-  const prazo = () => { const n = parseInt(S.cfg && S.cfg.prazoFin); return n > 0 ? n : 30; };
+  const prazo = () => { const n = parseInt(S.cfg && S.cfg.prazoFin); return n > 0 ? n : 20; };   // prazo da Be Honest: 20 dias (NFs 246 a 273)
   const quem = () => (S.auth && S.auth.currentUser && S.auth.currentUser.email) || 'gerente';
 
   /* ---------- Dados ---------- */
@@ -46,7 +46,7 @@
       if (!src[0] || !src[1]) return;
       const m = new Map(src[0]);
       for (const [id, d] of src[1]){ const a = m.get(id); if (!a || (d.em || '') >= (a.em || '')) m.set(id, d); }
-      FIN.docs = m; FIN.ok = true; FIN.aviso = ''; sincronizar(); redesenhar();
+      FIN.docs = m; FIN.ok = true; FIN.aviso = ''; semearPagas(); sincronizar(); redesenhar();
     };
     const erro = e => { FIN.sub = null; FIN.aviso = 'Não consegui ler o financeiro (' + (e.code || e.message) + '). Se aparecer "permission-denied", falta publicar a regra "financeiro" no Firebase (Firestore > Regras).'; redesenhar(); };
     const desde = new Date(Date.now() - 180 * 864e5).toISOString();
@@ -117,7 +117,7 @@
   // vendas do histórico de antes do financeiro (sem data de liberação gravada)
   function semTitulo(){
     const lim = new Date(Date.now() - 150 * 864e5).toISOString();
-    return [...(S.hist || new Map()).entries()].filter(([id, h]) => h && !('liberadoEm' in h) && h.finalizadoEm && h.finalizadoEm >= lim && h.valor && h.valor.liq > 0 && !FIN.docs.has('P_' + id) && !S.pedidos.has(id))
+    return [...(S.hist || new Map()).entries()].filter(([id, h]) => h && !('liberadoEm' in h) && h.finalizadoEm && h.finalizadoEm >= lim && (h.data || '') > PAGO_ATE && h.valor && h.valor.liq > 0 && !FIN.docs.has('P_' + id) && !S.pedidos.has(id))
       .map(([id, h]) => ({id, ...h})).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
   }
   async function gerarAntigos(){
@@ -130,6 +130,34 @@
     try{ await b.commit(); toast(L.length + ' título(s) criados das vendas anteriores. Confira os vencimentos.', 'ok'); }
     catch(e){ toast('Não gravei: ' + (e.code || e.message), 'err'); }
     desenhar();
+  }
+
+  /* ---------- NFs já pagas (histórico de antes do app) ---------- */
+  // Última lista paga pela Be Honest (enviada em 04/12/2026): NF 246 a 273, vendas de 26/10 a 06/11, vencimento 20 dias.
+  // Tudo vendido até 06/11 está pago; depois disso, em aberto.
+  const PAGO_ATE = '2026-11-06';
+  const NFS_PAGAS = [
+    [246,'2026-10-26',2123.49],[247,'2026-10-26',1643.14],[248,'2026-10-26',976.76],[249,'2026-10-26',934.92],
+    [250,'2026-10-27',328.20],[251,'2026-10-27',883.12],[252,'2026-10-27',579.33],[253,'2026-10-27',1058.57],
+    [254,'2026-10-29',576.62],[255,'2026-10-29',463.02],[256,'2026-10-29',372.35],[257,'2026-10-29',763.85],
+    [258,'2026-10-30',359.83],[259,'2026-10-30',283.43],
+    [260,'2026-11-02',970.02],[261,'2026-11-02',1254.74],[262,'2026-11-02',738.46],[263,'2026-11-02',1871.26],
+    [264,'2026-11-03',907.28],[265,'2026-11-03',301.98],[266,'2026-11-03',806.31],[267,'2026-11-03',748.99],
+    [268,'2026-11-05',541.30],[269,'2026-11-05',785.34],[270,'2026-11-05',758.83],[271,'2026-11-05',1067.66],
+    [272,'2026-11-06',459.31],[273,'2026-11-06',292.47]];
+  let semeando = false;
+  async function semearPagas(){
+    if (semeando || !FIN.ok || !S.admin || !S.db || (S.cfg && S.cfg.finSeedNf273)) return;
+    semeando = true;
+    const agora = new Date().toISOString(), b = S.db.batch(); let n = 0;
+    for (const [nf, dia, v] of NFS_PAGAS){
+      const id = 'NF_' + nf; if (FIN.docs.has(id)) continue;
+      const t = {tipo: 'titulo', origem: 'nf-paga', pedidoId: '', picklist: '', loja: 'Be Honest', codPdv: '', dataVenda: dia, venc: somaDias(dia, 20),
+        valor: v, valorApp: null, pago: v, quitado: true, nf: String(nf), obs: 'pago (lista de 04/12/2026)', editado: false, criadoEm: agora, em: agora, por: quem()};
+      b.set(S.db.collection(COL).doc(id), t); n++;
+    }
+    try{ if (n) await b.commit(); if (typeof salvarCfg === 'function') await salvarCfg({finSeedNf273: true}); if (n) toast('Financeiro: ' + n + ' NFs pagas (246 a 273) registradas.', 'ok'); }
+    catch(e){ semeando = false; }
   }
 
   /* ---------- Título: ver / corrigir / lançar à mão ---------- */
