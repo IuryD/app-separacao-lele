@@ -314,3 +314,6 @@ v44 (05/12/2026) — aba Pagos mostra até 500, da venda mais nova para a mais a
 
 v45 (05/12/2026) — ovo avulso = 333
 - Lançamento digitado como "OVO", "OVOS", "OVO UN" ou "OVO BRANCO" cai no 333 OVO BRANCO UN (unidade), com custo. A cartela continua sendo lançada pelo próprio código dela.
+
+v46 (05/12/2026)
+- Bipar o código 7898241710177 (OVO MÉDIO BRANCO do fornecedor) lança como 333 OVO BRANCO UN.

@@ -209,7 +209,7 @@
     // Código errado usado no começo: 428 é o código de barras do cadastro 22391; a pimenta usada é a 3650
     { const p = BX.porCod.get('3650'); if (p) BX.porCod.set('428', p); }
     // Códigos de barras que existem no Avanço mas não vêm na lista exportada (código de barras secundário)
-    const EAN_EXTRA = {'7622210530066': {cod: '100840', desc: 'BISC. OREO ORIG 18GR', un: 'UN', custo: 0.59}};
+    const EAN_EXTRA = {'7622210530066': {cod: '100840', desc: 'BISC. OREO ORIG 18GR', un: 'UN', custo: 0.59}, '7898241710177': {cod: '333', desc: 'OVO BRANCO UN', un: 'UN', custo: 0.40}};
     for (const [e, x] of Object.entries(EAN_EXTRA)){ if (!BX.porEan.has(e)){ const p = BX.porCod.get(x.cod) || {...x, ean: e}; BX.porEan.set(e, p); if (!BX.porCod.has(x.cod)) BX.porCod.set(x.cod, p); } }
     // Código interno de produtos que só vêm com código de barras na lista do Avanço (digitar o código também acha)
     const COD_EAN = {'96978': '7898949924272', '79189': '7898933206605', '90033': '7898933206698', '92597': '7898113014761'};
