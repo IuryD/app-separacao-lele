@@ -1,4 +1,6 @@
 APP DE SEPARAÇÃO DE PEDIDOS – PASSO A PASSO
+
+v47 (07/12/2026): botão "Importar pick list (planilha)" sempre visível na tela inicial (na v37 tinha ficado escondido dentro de "Ferramentas do gerente") e seletor de arquivo aceitando a planilha por tipo (Android).
 ===========================================
 
 Arquivos desta pasta:
