@@ -721,9 +721,14 @@ function mostrarForaTabela(){ const L=foraTabela(); const t='Produtos novos fora
   modal(`<b>${L.length} produto(s) fora da tabela</b><p class="mut">Copie e mande para o Claude atualizar a tabela.</p><textarea readonly id="ftTxt" style="min-height:200px">${esc(t)}</textarea><div class="row" style="justify-content:flex-end;margin-top:8px"><button onclick="closeModal()">Fechar</button><button class="pri" onclick="copiar($('#ftTxt').value)">Copiar lista</button></div>`); }
 /* ===================== Tabela de-para (EAN Be Honest -> produto Lelê) ===================== */
 const dp = ean => S.depara.get(normEan(ean)) || S.depara.get(String(ean)) || null;
-function aceitos(it){ const d = dp(it.ean); const s = new Set([normEan(it.ean)]); (d?.aceita || []).forEach(e => s.add(normEan(e))); if (d?.ean_lele) s.add(normEan(d.ean_lele)); return s; }
+function aceitos(it){ const d = dp(it.ean); const s = new Set([normEan(it.ean)]); (d?.aceita || []).forEach(e => s.add(normEan(e))); if (d?.ean_lele) s.add(normEan(d.ean_lele)); if (d) opcoesLele(d).forEach(o => { if (o.ean) s.add(normEan(o.ean)); }); return s; }
 function produtoLele(it){ const d = dp(it.ean); if (!d) return null; return d; }
-function opcoesLele(d){ const o=[]; if (d.cod) o.push({cod:d.cod, desc:d.desc_lele, ean:d.ean_lele||''}); (d.alt||[]).forEach(a=>o.push(a)); return o; }
+// Marcas extras fixas por código Lelê (o separador escolhe qual marca separou). Ex.: óleo ABC x Soya.
+const MARCAS_EXTRA = {
+  '1913': [{cod:'45705', desc:'OLEO SOJA SOYA 900ML PET', ean:'7891107101621'}],
+};
+function opcoesLele(d){ const o=[]; if (d.cod) o.push({cod:d.cod, desc:d.desc_lele, ean:d.ean_lele||''}); (d.alt||[]).forEach(a=>o.push(a));
+  (MARCAS_EXTRA[String(d.cod||'')]||[]).forEach(a => { if (!o.some(x => String(x.cod) === a.cod)) o.push({...a}); }); return o; }
 
 function bipar(code){
   const p = S.pedidos.get(S.cur); if (!p) return;
