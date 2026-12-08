@@ -1,5 +1,7 @@
 APP DE SEPARAÇÃO DE PEDIDOS – PASSO A PASSO
 
+v49 (08/12/2026, projeto Be Honest): óleo ABC (1913) também com as opções Óleo Veleiro 900ml (49182) e Óleo Liza 900ml (45799), além do Soya.
+
 v48 (08/12/2026, projeto Be Honest): óleo ABC (1913) ganhou a opção de marca Óleo Soya 900ml (45705, EAN 7891107101621). O separador escolhe a marca separada (ou bipa o Soya) e a nota sai com o código certo, igual ao creme de leite Italac x Piracanjuba. Marcas extras ficam em MARCAS_EXTRA no index.html.
 
 v47 (07/12/2026): botão "Importar pick list (planilha)" sempre visível na tela inicial (na v37 tinha ficado escondido dentro de "Ferramentas do gerente") e seletor de arquivo aceitando a planilha por tipo (Android).

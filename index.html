@@ -725,7 +725,9 @@ function aceitos(it){ const d = dp(it.ean); const s = new Set([normEan(it.ean)])
 function produtoLele(it){ const d = dp(it.ean); if (!d) return null; return d; }
 // Marcas extras fixas por código Lelê (o separador escolhe qual marca separou). Ex.: óleo ABC x Soya.
 const MARCAS_EXTRA = {
-  '1913': [{cod:'45705', desc:'OLEO SOJA SOYA 900ML PET', ean:'7891107101621'}],
+  '1913': [{cod:'45705', desc:'OLEO SOJA SOYA 900ML PET', ean:'7891107101621'},
+           {cod:'49182', desc:'OLEO SOJA VELEIRO 900ML PET', ean:'7896036090855'},
+           {cod:'45799', desc:'OLEO SOJA LIZA PET 900ML', ean:'7896036090244'}],
 };
 function opcoesLele(d){ const o=[]; if (d.cod) o.push({cod:d.cod, desc:d.desc_lele, ean:d.ean_lele||''}); (d.alt||[]).forEach(a=>o.push(a));
   (MARCAS_EXTRA[String(d.cod||'')]||[]).forEach(a => { if (!o.some(x => String(x.cod) === a.cod)) o.push({...a}); }); return o; }
