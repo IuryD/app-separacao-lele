@@ -50,7 +50,7 @@
                 S.db.collection('notasEntrada').where('recebidoEm', '>=', desde).onSnapshot(aplicar, erro)];
     }
   }
-  const aChegar = () => [...NT.notas.values()].filter(n => n.status === 'aguardando').sort((a, b) => (a.emissao || '').localeCompare(b.emissao || ''));
+  const aChegar = () => [...NT.notas.values()].filter(n => n.status === 'aguardando').sort((a, b) => (b.emissao || '').localeCompare(a.emissao || ''));
   const chegaram = () => [...NT.notas.values()].filter(n => n.status === 'chegou').sort((a, b) => (b.recebidoEm || '').localeCompare(a.recebidoEm || ''));
 
   /* ---------- PIN ---------- */
