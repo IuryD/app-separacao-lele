@@ -83,5 +83,13 @@ service cloud.firestore {
     match /financeiro/{id} {
       allow read, write: if gerente();
     }
+
+    // Notas que chegaram (recebimento de NF-e de fornecedor): qualquer aparelho com o app lê e marca
+    // a chegada (só os campos do recebimento). A lista vem do Avanço: só o gerente cria, atualiza tudo ou apaga.
+    match /notasEntrada/{id} {
+      allow read: if logado();
+      allow create, delete: if gerente();
+      allow update: if gerente() || (logado() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'recebidoPor', 'recebidoEm', 'conf', 'obs']));
+    }
   }
 }

@@ -314,7 +314,7 @@ async function initStore(){
         S.fardos = new Map(snap.docs.map(d => [d.id, d.data()])); render();
       }, () => {}));
     };
-    if (S.admin || ['inicio','pedido','lote','relatorio'].includes(S.view) && !['#contagem','#validade','#baixas','#horti'].includes(location.hash)) S.ligarSep();
+    if (S.admin || ['inicio','pedido','lote','relatorio'].includes(S.view) && !['#contagem','#validade','#baixas','#horti','#notas'].includes(location.hash)) S.ligarSep();
     subs.push(S.db.collection('config').doc('geral').onSnapshot(d => {
       S.cfg = Object.assign({nFardo: 2, descPadrao: 12, precos: {}, descLoja: {}}, d.exists ? d.data() : {}); render();
     }, () => {}));
@@ -1221,5 +1221,6 @@ checarCompartilhado();
 <script src="contagem.js"></script>
 <script src="validade.js"></script>
 <script src="financeiro.js"></script>
+<script src="notas.js"></script>
 </body>
 </html>
