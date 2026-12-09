@@ -21,6 +21,8 @@
 
   const NT = {sess: null, pins: [], pinsHorti: [], notas: new Map(), sub: null, subPins: null, filtro: 'chegar', busca: '', pin: '', abrir: null, aviso: ''};
   window.NT = NT;
+  // Só entram notas emitidas a partir desta data (as de novembro/2026 ficam de fora)
+  NT.desde = '2026-12-01';
   try{ const ss = JSON.parse(localStorage.getItem('nt.sess') || 'null'); if (ss && Date.now() - ss.t < 12 * 3600e3) NT.sess = ss; }catch(e){}
 
   const hashPin = async pin => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lele-horti:' + pin)))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -54,7 +56,7 @@
                 S.db.collection('notasEntrada').where('recebidoEm', '>=', desde).onSnapshot(aplicar(2), erro)];
     }
   }
-  const aChegar = () => [...NT.notas.values()].filter(n => n.status === 'aguardando').sort((a, b) => (b.emissao || '').localeCompare(a.emissao || ''));
+  const aChegar = () => [...NT.notas.values()].filter(n => n.status === 'aguardando' && (n.emissao || '') >= NT.desde).sort((a, b) => (b.emissao || '').localeCompare(a.emissao || ''));
   const chegaram = () => [...NT.notas.values()].filter(n => n.status === 'chegou').sort((a, b) => (b.recebidoEm || '').localeCompare(a.recebidoEm || ''));
 
   /* ---------- PIN ---------- */
@@ -125,6 +127,7 @@
     const flush = async () => { if (n){ await lote.commit(); lote = S.db.batch(); n = 0; } };
     for (const x of lista){
       const id = dig(x.chave); if (id.length !== 44) continue;
+      if (isoDe(x.emissao) && isoDe(x.emissao) < NT.desde) continue;
       vistos.add(id);
       const dados = {chave: id, numero: String(x.numero || ''), serie: String(x.serie ?? ''), fornecedor: String(x.fornecedor || '').replace(/&amp;/g, '&'), cnpj: id.slice(6, 20),
         valor: +x.valor || 0, emissao: isoDe(x.emissao), manif: x.manif || '', situacao: x.situacao || 'Pré Nota', lancadaAvanco: false, sincEm: agora};
