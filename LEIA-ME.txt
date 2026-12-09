@@ -7,6 +7,7 @@ v50 (09/12/2026, projeto Recebimento) — aba "Notas que chegaram"
 - Abas: Para chegar · Chegaram (últimos 15 dias). Só quem recebeu ou o gerente desfaz.
 - PINs próprios (config/pinsNotas). Gerente cadastra/remove na aba ou copia os PINs do hortifruti com um botão.
 - Lista atualizada pelo Claude: NT.sincronizar([...]) com o gerente logado. Nota nova entra como "aguardando"; nota que saiu da pré-nota fica marcada "já lançada no Avanço" até alguém confirmar. Última atualização em config/notasSync.
+- Campo "Nota veio SEM boleto" na confirmação. Nota sem boleto fica com etiqueta e aparece na aba "Sem boleto" (não some depois de 15 dias) até alguém tocar "boleto chegou" (grava quem e quando). Campos semBoleto, boletoEm, boletoPor.
 - Dados: coleção "notasEntrada" (id = chave de acesso). PRECISA publicar a regra "notasEntrada" no Firebase (cópia em firestore.rules).
 
 v49 (08/12/2026, projeto Be Honest): óleo ABC (1913) também com as opções Óleo Veleiro 900ml (49182) e Óleo Liza 900ml (45799), além do Soya.

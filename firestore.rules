@@ -89,7 +89,7 @@ service cloud.firestore {
     match /notasEntrada/{id} {
       allow read: if logado();
       allow create, delete: if gerente();
-      allow update: if gerente() || (logado() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'recebidoPor', 'recebidoEm', 'conf', 'obs']));
+      allow update: if gerente() || (logado() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'recebidoPor', 'recebidoEm', 'conf', 'obs', 'semBoleto', 'boletoEm', 'boletoPor']));
     }
   }
 }

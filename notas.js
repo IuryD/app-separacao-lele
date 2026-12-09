@@ -44,10 +44,14 @@
     if (!NT.sub && liberado()){
       // Para chegar: todas · Chegaram: só os últimos 15 dias
       const desde = new Date(Date.now() - 15 * 864e5).toISOString();
-      const aplicar = snap => { snap.docChanges().forEach(ch => { if (ch.type === 'removed'){ const x = NT.notas.get(ch.doc.id); if (x && x.status === ch.doc.data().status) NT.notas.delete(ch.doc.id); } else NT.notas.set(ch.doc.id, {id: ch.doc.id, ...ch.doc.data()}); }); NT.aviso = ''; redesenhar(); };
+      // cada consulta guarda o que ela vê; a lista é a união das três (nota que sai de uma consulta só some se não estiver em outra)
+      const vistas = [new Map(), new Map(), new Map()];
+      const juntar = () => { NT.notas = new Map(); vistas.forEach(m => m.forEach((v, k) => NT.notas.set(k, v))); };
+      const aplicar = q => snap => { vistas[q] = new Map(snap.docs.map(d => [d.id, {id: d.id, ...d.data()}])); juntar(); NT.aviso = ''; redesenhar(); };
       const erro = e => { NT.sub = null; NT.aviso = 'Não consegui ler as notas (' + (e.code || e.message) + '). Se aparecer "permission-denied", falta publicar a regra "notasEntrada" no Firebase.'; redesenhar(); };
-      NT.sub = [S.db.collection('notasEntrada').where('status', '==', 'aguardando').onSnapshot(aplicar, erro),
-                S.db.collection('notasEntrada').where('recebidoEm', '>=', desde).onSnapshot(aplicar, erro)];
+      NT.sub = [S.db.collection('notasEntrada').where('status', '==', 'aguardando').onSnapshot(aplicar(0), erro),
+                S.db.collection('notasEntrada').where('semBoleto', '==', true).onSnapshot(aplicar(1), erro),
+                S.db.collection('notasEntrada').where('recebidoEm', '>=', desde).onSnapshot(aplicar(2), erro)];
     }
   }
   const aChegar = () => [...NT.notas.values()].filter(n => n.status === 'aguardando').sort((a, b) => (b.emissao || '').localeCompare(a.emissao || ''));
@@ -85,18 +89,25 @@
     const n = NT.notas.get(id); if (!n) return;
     const conf = $('#ntConf')?.value || 'ok';
     const obs = ($('#ntObs')?.value || '').trim();
+    const semBoleto = !!$('#ntSemBoleto')?.checked;
     if (conf !== 'ok' && !obs){ toast('Escreva o que aconteceu (ex.: faltou 1 caixa).', 'err'); $('#ntObs')?.focus(); return; }
     const btn = $('#ntOk'); if (btn) btn.disabled = true;
     try{
-      await S.db.collection('notasEntrada').doc(id).update({status: 'chegou', recebidoPor: quem(), recebidoEm: new Date().toISOString(), conf, obs});
-      toast('Recebida: NF ' + n.numero + ' · ' + n.fornecedor, 'ok'); NT.abrir = null; render();
+      await S.db.collection('notasEntrada').doc(id).update({status: 'chegou', recebidoPor: quem(), recebidoEm: new Date().toISOString(), conf, obs, semBoleto, boletoEm: '', boletoPor: ''});
+      toast('Recebida: NF ' + n.numero + ' · ' + n.fornecedor + (semBoleto ? ' · SEM BOLETO' : ''), semBoleto ? 'warn' : 'ok'); NT.abrir = null; render();
     }catch(e){ toast('Não salvou: ' + e.message, 'err'); if (btn) btn.disabled = false; }
   }
   function desfazer(id){
     const n = NT.notas.get(id); if (!n) return;
     if (!S.admin && n.recebidoPor !== quem()){ toast('Só quem recebeu ou o gerente pode desfazer.', 'err'); return; }
     if (!confirm('Desfazer o recebimento da NF ' + n.numero + ' (' + n.fornecedor + ')?')) return;
-    S.db.collection('notasEntrada').doc(id).update({status: 'aguardando', recebidoPor: '', recebidoEm: '', conf: '', obs: ''}).catch(e => toast('Erro: ' + e.message, 'err'));
+    S.db.collection('notasEntrada').doc(id).update({status: 'aguardando', recebidoPor: '', recebidoEm: '', conf: '', obs: '', semBoleto: false, boletoEm: '', boletoPor: ''}).catch(e => toast('Erro: ' + e.message, 'err'));
+  }
+
+  function boletoChegou(id){
+    const n = NT.notas.get(id); if (!n) return;
+    if (!confirm('O boleto da NF ' + n.numero + ' (' + n.fornecedor + ') chegou?')) return;
+    S.db.collection('notasEntrada').doc(id).update({semBoleto: false, boletoEm: new Date().toISOString(), boletoPor: quem()}).then(() => toast('Boleto anotado.', 'ok')).catch(e => toast('Erro: ' + e.message, 'err'));
   }
 
   /* ---------- Sincronizar com o Avanço (gerente / rotina do Claude) ----------
@@ -138,9 +149,10 @@
       : atraso >= 7 ? `<span class="st" style="background:var(--red-bg);color:var(--red)">${atraso} dias</span>` : '';
     if (n.status === 'chegou'){
       const prob = n.conf && n.conf !== 'ok';
-      return `<div class="item ${prob ? 'parcial' : 'ok'}"><div><div class="d"><b>${esc(n.fornecedor)}</b></div>
+      return `<div class="item ${prob || n.semBoleto ? 'parcial' : 'ok'}"><div><div class="d"><b>${esc(n.fornecedor)}</b></div>
         <div class="e">NF ${esc(n.numero)} · ${real(n.valor)} · emitida ${dataBR(n.emissao)}</div>
         <div class="e" style="color:var(--green)">✓ ${esc(n.recebidoPor || '—')} · ${horaBR(n.recebidoEm)}${prob ? ` · <b style="color:var(--amber)">${n.conf === 'falta' ? 'Faltou mercadoria' : n.conf === 'avaria' ? 'Avaria' : 'Divergência'}</b>` : ''}</div>
+        ${n.semBoleto ? `<div class="e"><span class="st" style="background:var(--amber-bg);color:var(--amber)">⚠ SEM BOLETO</span> <a href="#" onclick="NT.boletoChegou('${n.id}');return false" style="color:var(--blue)">boleto chegou</a></div>` : n.boletoEm ? `<div class="e">Boleto chegou depois · ${esc(n.boletoPor || '')} · ${horaBR(n.boletoEm)}</div>` : ''}
         ${n.obs ? `<div class="e">“${esc(n.obs)}”</div>` : ''}</div>
         ${(S.admin || n.recebidoPor === quem()) ? `<button class="ghost" onclick="NT.desfazer('${n.id}')" style="font-size:13px;min-height:36px">Desfazer</button>` : '<span></span>'}</div>`;
     }
@@ -152,6 +164,7 @@
           <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="ntc" value="falta" onchange="$('#ntConf').value=this.value"> Chegou, mas faltou mercadoria</label>
           <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="ntc" value="avaria" onchange="$('#ntConf').value=this.value"> Chegou com avaria / produto errado</label>
           <input type="hidden" id="ntConf" value="ok">
+          <label style="display:flex;gap:8px;align-items:center;margin-top:4px;padding:10px;border-radius:10px;background:var(--amber-bg);color:var(--amber);font-weight:600"><input type="checkbox" id="ntSemBoleto" style="width:22px;height:22px"> Nota veio SEM boleto</label>
           <input id="ntObs" placeholder="Observação (obrigatória se teve problema)" style="padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">
         </div>
         <div class="row" style="margin-top:10px"><button onclick="NT.fechar()" style="flex:1">Cancelar</button><button class="pri" id="ntOk" onclick="NT.confirmar('${n.id}')" style="flex:2">✓ Confirmar chegada</button></div>
@@ -183,15 +196,16 @@
     const root = $('#ntRoot'); if (!root) return;
     const ac = aChegar(), ch = chegaram(), hj = new Date().toDateString();
     const hoje = ch.filter(n => new Date(n.recebidoEm).toDateString() === hj);
+    const sb = [...NT.notas.values()].filter(n => n.status === 'chegou' && n.semBoleto).sort((a, b) => (a.recebidoEm || '').localeCompare(b.recebidoEm || ''));
     let h = `<div class="row" style="margin-bottom:8px"><span class="mut" style="flex:1">Recebendo como <b>${esc(quem())}</b></span>${NT.sess ? `<button onclick="NT.sair()" style="min-height:36px;padding:6px 12px;font-size:14px">Sair</button>` : ''}</div>`;
     if (NT.aviso) h += `<div class="msg err" style="margin-bottom:8px">${esc(NT.aviso)}</div>`;
     h += `<div class="scan"><div class="scanrow"><input id="ntScan" inputmode="search" autocomplete="off" placeholder="Bipe a DANFE ou busque fornecedor / nº da NF" value="${esc(NT.busca)}"><button class="cam" onclick="abrirCamera()" aria-label="Ler a DANFE com a câmera"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1D1F24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg></button></div></div>`;
-    h += `<div class="tabs" style="margin:10px 0"><button class="${NT.filtro === 'chegar' ? 'on' : ''}" onclick="NT.aba('chegar')">Para chegar (${ac.length})</button><button class="${NT.filtro === 'chegaram' ? 'on' : ''}" onclick="NT.aba('chegaram')">Chegaram${hoje.length ? ' · hoje ' + hoje.length : ''}</button></div>`;
+    h += `<div class="tabs" style="margin:10px 0"><button class="${NT.filtro === 'chegar' ? 'on' : ''}" onclick="NT.aba('chegar')">Para chegar (${ac.length})</button><button class="${NT.filtro === 'chegaram' ? 'on' : ''}" onclick="NT.aba('chegaram')">Chegaram${hoje.length ? ' · hoje ' + hoje.length : ''}</button>${sb.length ? `<button class="${NT.filtro === 'semboleto' ? 'on' : ''}" onclick="NT.aba('semboleto')" style="${NT.filtro === 'semboleto' ? '' : 'color:var(--amber);border-color:var(--amber)'}">Sem boleto (${sb.length})</button>` : ''}</div>`;
     const q = NT.busca.toLowerCase();
     const filtrar = l => q && !/^\d{44}$/.test(dig(q)) ? l.filter(n => (n.fornecedor || '').toLowerCase().includes(q) || String(n.numero).includes(q)) : l;
-    let lista = filtrar(NT.filtro === 'chegar' ? ac : ch);
+    let lista = filtrar(NT.filtro === 'chegar' ? ac : NT.filtro === 'semboleto' ? sb : ch);
     if (NT.abrir && NT.filtro === 'chegar'){ const a = NT.notas.get(NT.abrir); if (a && a.status === 'aguardando') lista = [a, ...lista.filter(n => n.id !== a.id)]; }
-    h += lista.length ? lista.map(cartaoNota).join('') : `<div class="mut" style="padding:10px 2px">${NT.filtro === 'chegar' ? (NT.notas.size || NT.sub ? 'Nenhuma nota esperando chegar.' : 'Carregando…') : 'Nenhuma nota recebida nos últimos 15 dias.'}</div>`;
+    h += lista.length ? lista.map(cartaoNota).join('') : `<div class="mut" style="padding:10px 2px">${NT.filtro === 'chegar' ? (NT.notas.size || NT.sub ? 'Nenhuma nota esperando chegar.' : 'Carregando…') : NT.filtro === 'semboleto' ? 'Nenhuma nota sem boleto.' : 'Nenhuma nota recebida nos últimos 15 dias.'}</div>`;
     if (S.admin){
       const pinsTxt = NT.pins.length ? `<table style="margin-top:6px">${NT.pins.map((p, i) => `<tr><td>${esc(p.nome)}</td><td class="num"><button class="ghost" onclick="NT.removerPin(${i})" style="color:var(--red);min-height:32px">Remover</button></td></tr>`).join('')}</table>` : '<div class="mut" style="margin:6px 0">Nenhum cadastrado.</div>';
       h += `<div class="card" style="margin-top:14px"><b>Quem pode receber nota (PIN)</b>${pinsTxt}
@@ -220,6 +234,7 @@
   NT.fechar = () => { NT.abrir = null; desenhar(); };
   NT.confirmar = confirmar;
   NT.desfazer = desfazer;
+  NT.boletoChegou = boletoChegou;
   NT.aba = f => { NT.filtro = f; NT.abrir = null; desenhar(); };
   NT.sair = () => { NT.sess = null; localStorage.removeItem('nt.sess'); render(); };
   NT.addPin = async () => {
