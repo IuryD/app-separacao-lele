@@ -1,5 +1,9 @@
 APP DE SEPARAÇÃO DE PEDIDOS – PASSO A PASSO
 
+v52 (11/12/2026, projeto Recebimento) — notas recebidas zeram no fim do dia
+- Aba "Chegaram hoje": todo mundo vê só as notas recebidas no dia; na virada do dia a lista fica vazia.
+- Gerente tem a aba "Últimos 15 dias" com o histórico (mais velhas que 15 dias saem sozinhas). A aba "Sem boleto" continua mostrando a nota até o boleto chegar.
+
 v50 (09/12/2026, projeto Recebimento) — aba "Notas que chegaram"
 - Nova aba na tela inicial (embaixo do Recebimento hortifruti). Link direto: .../#notas · Código: notas.js (carregado depois do financeiro.js).
 - Lista as NF-e de fornecedores que estão como PRÉ-NOTA no Avanço (vêm do manifesto do destinatário). Quem recebe entra com PIN de 4 números e toca "☐ Chegou": tudo certo / faltou mercadoria / avaria (com observação). Fica gravado quem recebeu e a hora.
