@@ -1,9 +1,5 @@
 APP DE SEPARAÇÃO DE PEDIDOS – PASSO A PASSO
 
-v56 (14/12/2026, projeto Manutenção, cache separacao-v56) — só o Iury como gerente
-- Gerente agora é só iury707@gmail.com (config.js e firestore.rules). A conta do Alessandro deixa de ter o modo gerente (financeiro, liberar pedido, importar tabelas).
-- Colar o firestore.rules novo no Firebase > Firestore > Regras depois que o Iury confirmar o e-mail pelo selo do topo do app.
-
 v55 (14/12/2026, projeto Manutenção, cache separacao-v55) — App Check
 - O app liga o App Check do Firebase com a chave do reCAPTCHA (config.js > appCheck). Serve para o Firebase só aceitar pedidos vindos do site do app, e não de scripts de fora.
 - Tipo configurado: "enterprise". Se a chave foi criada em google.com/recaptcha/admin (v3), trocar para tipo: "v3".
