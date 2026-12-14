@@ -8,12 +8,14 @@ O script **não lança nem dá baixa em nada**. Quem executa os itens aprovados 
 2. **Extrato do Tribanco** em OFX ou planilha.
 3. **Avanço**: exportar as **contas a pagar** e as **contas a receber** com as pagas/recebidas da semana **e** as em aberto.
    O jeito mais fácil: Gerenciador › Imprimir › relatório "Contas a Pagar" › Salvar › **"Arquivo de Dados"**. O script lê esse CSV direto (colunas Text4, Text3... com 5 linhas por título). O filtro de emissão do Avanço aceita no máximo 90 dias. Excel ou CSV com cabeçalho normal também funcionam.
+4. **Cartões (opcional)**: Gerenciador › Imprimir › relatório **"Conciliação de Vendas em Cartões e Tickets"**, salvo em CSV, com emissão **começando 4 dias antes da segunda** (o depósito de segunda paga vendas de quinta a domingo). Vai no `--cartoes`.
 
 ## Como rodar
 ```
 python conciliar.py --de 2026-12-07 --ate 2026-12-11 \
     --extrato santander.ofx --extrato tribanco.xlsx \
     --pagar avanco_pagar.xlsx --receber avanco_receber.xlsx \
+    --cartoes vendas_cartoes.csv \
     --saida conciliacao.csv
 ```
 Precisa de Python 3. Para ler `.xlsx`, também do `openpyxl` (`pip install openpyxl`).
@@ -30,7 +32,10 @@ A planilha sai em CSV com ponto e vírgula. Ela abre no Google Sheets ou no Exce
 | **em aberto vencido** | Venceu e não achei no extrato: foi pago por outro meio ou está atrasado. |
 | **pago sem extrato** | Está pago no Avanço nesta semana, mas não aparece no banco. |
 | **vendas do caixa** | Entradas de PIX/TEF do caixa (Tribanco e Santander) somadas por dia, para conferir com o fechamento. |
-| **recebimento de cartão** | Depósitos da Única somados por dia. |
+| **recebimento de cartão** | Depósitos de cartão e vale somados por dia (sem `--cartoes`, ou de adquirente que não está em `cartoes`, como Cielo). |
+| **diferença no cartão** | Com `--cartoes`: o depósito da bandeira no dia não bate com as vendas baixadas no Avanço com essa data. A ação diz o provável motivo (vendas de antes do relatório, baixado a mais, nada em aberto que feche). |
+| **cartão atrasado** | Vendas no cartão vencidas há mais de 1 dia e ainda sem baixa. |
+| **taxa de cartão** | Vendas com taxa diferente das combinadas em `cartoes` no regras.json, e quanto foi cobrado a mais. |
 | **transferência entre contas** | Transferência entre Tribanco e Santander: não lançar. |
 | **aplicação automática** | Aplicação ou resgate Contamax: não lançar. |
 | **ok** | Banco e Avanço batem. |
@@ -43,6 +48,7 @@ A coluna **Confiança** (alta, média ou baixa) diz o quanto o casamento é segu
 - **cobradores**: quem cobra boleto de outros (factoring, fundo, Armazéns Martins, SEF MG). Casa pelo valor e pela data mesmo com nome diferente. Com `"conferir": true` (boleto em nome de pessoa física), sai como "conferir" com confiança média.
 - **contas_avanco_sem_extrato**: contas do Avanço sem extrato (Conta tesouraria = dinheiro), fora de "pago sem extrato".
 - **aberto_emitido_desde**: contas a pagar em aberto emitidas antes dessa data não aparecem em "em aberto vencido".
+- **cartoes**: para cada bandeira da Única, como o depósito aparece no extrato, o Tipo gerencial no Avanço e as taxas combinadas. Com `--cartoes`, cada depósito tem que ser igual à soma do líquido das vendas baixadas com a data dele: aí sai "ok". Se o depósito fecha com vendas ainda em aberto, sai "falta baixar" com a lista. Diferença que se anula entre dois dias sai "conferir" (venda baixada com a data do outro depósito).
 - **avanco_arquivo_dados**: posição de cada campo no Arquivo de Dados do Avanço.
 
 ### `regras.local.json` (fica só no computador, nunca vai para o GitHub)

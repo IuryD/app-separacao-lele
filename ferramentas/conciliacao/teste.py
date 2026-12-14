@@ -44,6 +44,23 @@ casos = [
     ('depósito de cartão não é pagamento', [mv(9, 333.33, 'Pagamento Cartao De Debito ADQUIRENTE-ELO DEBITO')], [], {'recebimento de cartão'}),
     ('TED só com CNPJ fica para identificar', [mv(9, 90.1, 'Ted Recebida 11222333000144'), mv(10, 80.2, 'Ted Recebida 11222333000144')], [], {'falta lançar'}),
 ]
+# Cartões da Única: depósito x vendas do relatório do Avanço (exemplo/cartoes.csv, dados inventados)
+vendas = c.ler_cartoes(ex('cartoes.csv'), R)
+movs_c = [mv(9, 148.73, 'Pagamento Cartao De Debito TRIANGULO-MAESTRO'),     # = 99,15 + 49,58 baixadas em 09/12
+          mv(10, 205.91, 'Pagamento Cartao De Credito TRIANGULO-VISA'),      # = 2 vendas Visa crédito em aberto
+          mv(10, 9.69, 'Pagamento Cartao De Debito TRIANGULO-ELO DEBITO'),   # 29,69 + 19,79 baixadas em 10/12, mas caiu 9,69...
+          mv(11, 79.37, 'Pagamento Cartao De Debito TRIANGULO-ELO DEBITO')]  # ...e 39,58 + 39,79: a venda de 19,79... (dia trocado)
+movs_c[2]['valor'] = 29.69; movs_c[3]['valor'] = 59.37
+ls_c = []; c.conferir_cartoes(movs_c, set(), vendas, R, ls_c)
+quer_c = {'Master débito': ['ok'], 'Visa crédito': ['falta baixar'], 'Elo débito': ['conferir', 'conferir']}
+for b, quer in quer_c.items():
+    veio = [l['status'] for l in ls_c if b in l['extrato']]
+    if veio != quer: erros.append(f'cartão {b}: esperado {quer}, veio {veio}')
+taxa = [l for l in ls_c if l['status'] == 'taxa de cartão']
+if len(taxa) != 1 or '2,50%' not in taxa[0]['avanco']: erros.append(f'taxa acima do combinado: esperado 1 linha com 2,50%, veio {[l["avanco"] for l in taxa]}')
+if not any(l['status'] == 'conferir' and 'sem bandeira' in l['avanco'] for l in ls_c): erros.append('venda sem bandeira não apareceu')
+if not any(l['status'] == 'cartão atrasado' and 'Master crédito' in l['avanco'] for l in ls_c): erros.append('venda de cartão atrasada não apareceu')
+
 for nome, m, t, quer in casos:
     ls = c.conciliar(m, t, R)
     veio = {l['status'] for l in ls}
