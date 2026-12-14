@@ -377,6 +377,32 @@ def candidatos(mov, tits, regras):
             nota = 55 - abs(dd) * 1.5 + sim * 40
         yield max(0, min(100, round(nota))), t, sim
 
+def semana(d):
+    a, s, _ = d.isocalendar()
+    return a, s
+
+def semana_inteira(m, abertos):
+    """Cliente que paga por semana de emissão (a Be Honest paga num PIX todas as NFs de uma semana):
+    procura 1 semana inteira, ou 2 ou 3 semanas seguidas, de um mesmo cliente, que somem o valor exato."""
+    por_cliente = {}
+    for t in abertos:
+        por_cliente.setdefault(chave(t['nome']), {}).setdefault(semana(t['emissao']), []).append(t)
+    alvo = round(abs(m['valor']) * 100)
+    for semanas in por_cliente.values():
+        ks = sorted(semanas)
+        for i in range(len(ks)):
+            junto = []
+            for j in range(i, min(i + 3, len(ks))):
+                if j > i and (date.fromisocalendar(*ks[j], 1) - date.fromisocalendar(*ks[j - 1], 1)).days != 7:
+                    break                                   # só semanas seguidas
+                junto += semanas[ks[j]]
+                total = sum(round(t['valor'] * 100) for t in junto)
+                if total == alvo and len(junto) > 1:
+                    return tuple(junto)
+                if total > alvo:
+                    break
+    return None
+
 def conciliar(movs, tits, regras):
     linhas, usados_m, usados_t = [], set(), set()
 
@@ -406,8 +432,8 @@ def conciliar(movs, tits, regras):
             if t['pago'] and t['pago_em'] and not fora_do_banco(t, regras) and abs((m['data'] - t['pago_em']).days) <= regras.get('janela_pago_dias', 5):
                 quitados.setdefault((chave(t['nome']), t['pago_em']), []).append(t)
         grupos = [abertos] + sorted(quitados.values(), key=lambda g: abs((m['data'] - g[0]['pago_em']).days))
-        achou = None
-        for livres in grupos:
+        achou = semana_inteira(m, [t for t in base if not t['pago'] and t['emissao']])
+        for livres in ([] if achou else grupos):
             for k in range(2, min(max_itens, len(livres)) + 1):
                 for comb in itertools.combinations(livres[:14], k):
                     if abs(sum(t['valor'] for t in comb) - abs(m['valor'])) <= 0.009:
@@ -467,6 +493,7 @@ def conciliar(movs, tits, regras):
     # 5) títulos do Avanço sem movimento no banco
     de, ate = regras['_de'], regras['_ate']
     desde = data(regras.get('aberto_emitido_desde'))
+    vencidos_receber = {}
     for t in tits:
         if id(t) in usados_t:
             continue
@@ -481,9 +508,16 @@ def conciliar(movs, tits, regras):
         elif t['pago'] and t['pago_em'] and de <= t['pago_em'] <= ate:
             linhas.append(linha(t['pago_em'], '', sinal(t), '', desc_tit([t]), 'pago sem extrato',
                                 'Está pago no Avanço nesta semana, mas não aparece no extrato: conferir a conta (outro banco? dinheiro?) ou a data.', 'baixa'))
+        elif not t['pago'] and t['venc'] and t['venc'] <= ate and t['tipo'] == 'receber' and t['emissao']:
+            vencidos_receber.setdefault((chave(t['nome']), semana(t['emissao'])), []).append(t)
         elif not t['pago'] and t['venc'] and t['venc'] <= ate:
             linhas.append(linha(t['venc'], '', sinal(t), '', desc_tit([t]), 'em aberto vencido',
                                 'Venceu e não achei pagamento no extrato: conferir se foi pago (e dar baixa) ou se está atrasado.', 'baixa'))
+    # contas a receber vencidas: uma linha por cliente e semana de emissão (é como a Be Honest paga)
+    for (_, _), ts in sorted(vencidos_receber.items(), key=lambda x: (x[0][1], x[0][0])):
+        ts.sort(key=lambda t: (t['emissao'], t['doc']))
+        linhas.append(linha(max(t['venc'] for t in ts), '', round(sum(sinal(t) for t in ts), 2), '', desc_tit(ts), 'em aberto vencido',
+                            ('Semana inteira a receber' if len(ts) > 1 else 'A receber') + ' e não achei o recebimento no extrato: cobrar ou dar baixa se já recebeu.', 'baixa'))
     return linhas
 
 def sinal(t):
@@ -497,6 +531,11 @@ def desc_tit(ts):
         if t['pago_em']: partes.append(('pago ' if t['tipo'] == 'pagar' else 'recebido ') + dbr(t['pago_em']))
         partes.append('R$ ' + brl(t['valor']))
         return ' · '.join(partes)
+    if len(ts) > 4 and len({chave(t['nome']) for t in ts}) == 1:
+        em = sorted(t['emissao'] for t in ts if t['emissao'])
+        docs = ', '.join(t['doc'] for t in ts if t['doc'])
+        return (f"{ts[0]['nome']} · {len(ts)} títulos" + (f" emitidos de {dbr(em[0])} a {dbr(em[-1])}" if em else '')
+                + (f" · docs {docs}" if docs else '') + f" · R$ {brl(sum(t['valor'] for t in ts))}")
     return ' + '.join(um(t) for t in ts)
 
 def linha(d, conta, valor, desc_extrato, desc_avanco, status, acao, confianca):

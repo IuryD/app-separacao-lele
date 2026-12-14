@@ -79,5 +79,18 @@ erros += [f'{k}: esperado {v}, veio {st2(k)}' for k, v in esperado2.items() if s
 if [l['Confiança'] for l in l2 if 'MARIA TESTE' in l['Descrição do extrato']] != ['média']:
     erros.append('MARIA TESTE: confiança deveria ser média')
 
+# cliente que paga num PIX todas as NFs de uma semana de emissão (dados inventados)
+def nf(dia_emissao, v):
+    t = tt('receber', 'CLIENTE ATACADO OMEGA', v, 5)
+    t['emissao'] = date(2026, 11, dia_emissao); return t
+semana1 = [nf(9, 100.10), nf(9, 200.20), nf(10, 300.30), nf(11, 400.40), nf(12, 500.50), nf(13, 600.60), nf(13, 700.70)]
+semana2 = [nf(16, 111.11), nf(17, 222.22), nf(18, 333.33)]
+ls = c.conciliar([mv(9, round(sum(t['valor'] for t in semana1), 2), 'Pix Recebido 11222333000144 CLIENTE ATACADO OMEGA')], semana1 + semana2, R)
+baixa = [l for l in ls if l['status'] == 'falta baixar']
+if len(baixa) != 1 or '7 títulos' not in baixa[0]['avanco']:
+    erros.append(f'semana inteira do cliente: esperado 1 "falta baixar" com 7 títulos, veio {[(l["status"], l["avanco"][:60]) for l in ls]}')
+if [l['status'] for l in ls if 'OMEGA' in l['avanco'] and l['status'] == 'em aberto vencido'] != ['em aberto vencido']:
+    erros.append('a semana seguinte, vencida, deveria vir numa linha só')
+
 print('\n'.join(erros) if erros else f'OK: {len(linhas)} + {len(l2)} linhas e {len(casos)} casos de casamento errado, todos no lugar certo.')
 sys.exit(1 if erros else 0)
