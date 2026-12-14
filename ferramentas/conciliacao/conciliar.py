@@ -125,7 +125,8 @@ def ler_tabela(caminho):
     try:
         dialeto = csv.Sniffer().sniff(texto[:5000], delimiters=';,\t|')
     except csv.Error:
-        dialeto = csv.excel; dialeto.delimiter = ';'
+        class dialeto(csv.excel):
+            delimiter = ';'
     return [r for r in csv.reader(texto.splitlines(), dialeto)]
 
 def achar_colunas(linhas, campos, obrigatorios, arquivo):
@@ -216,7 +217,7 @@ def ler_avanco(caminho, tipo, regras):
             continue
         pago_em = data(g('pagamento'))
         sit = chave(g('situacao') or '')
-        pago = bool(pago_em) or bool(re.search(r'pag|quit|liquid|baix|receb', sit)) and not re.search(r'aberto|pendente|a pagar|a receber', sit)
+        pago = bool(pago_em) or bool(re.search(r'pag|quit|liquid|baix|receb', sit)) and not re.search(r'aberto|pendente|a pagar|a receber|\bnao\b|parcial', sit)
         tits.append({'tipo': tipo, 'nome': nome, 'valor': round(abs(valor), 2), 'venc': data(g('vencimento')), 'emissao': data(g('emissao')),
                      'pago_em': pago_em, 'pago': pago, 'doc': str(g('documento') or '').strip(), 'linha': n, 'arquivo': os.path.basename(caminho)})
     return tits, {c: cab[j] for c, j in idx.items()}
@@ -398,7 +399,8 @@ def main():
     for arq in a.extrato:
         lidos = ler_ofx(arq, regras) if arq.lower().endswith('.ofx') else ler_extrato_tabela(arq, regras)
         for m in lidos:
-            k = (m['conta'], m['id']) if m['id'] else None
+            # mesmo FITID com outra data/valor é outro movimento (alguns bancos repetem o FITID)
+            k = (m['conta'], m['id'], m['data'], m['valor']) if m['id'] else None
             if k and k in vistos:
                 repetidos += 1; continue
             if k: vistos.add(k)
