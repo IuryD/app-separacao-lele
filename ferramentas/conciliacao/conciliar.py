@@ -203,8 +203,38 @@ def ler_extrato_tabela(caminho, regras):
 
 # ------------------------------------------------------------------ Avanço
 
+def ler_avanco_relatorio(linhas, caminho, tipo, regras):
+    """Relatório do Avanço exportado em CSV com colunas Text4, Text3... e 5 linhas por título:
+    a 1ª tem os dados, a de baixo traz a data da quitação e a seguinte o valor pago."""
+    m = regras.get('relatorio_avanco', {})
+    cab = [c.strip() for c in linhas[0]]
+    col = {k: cab.index(v) for k, v in m.items() if isinstance(v, str) and v in cab}
+    if 'nome' not in col or 'valor' not in col:
+        sys.exit(f'{caminho}: relatório do Avanço com colunas Text..., mas não achei nome/valor. Ajuste "relatorio_avanco" no regras.json.')
+    pg, vp = m.get('pagamento_linha_abaixo', {}), m.get('valor_pago_linha_abaixo', {})
+    cel = lambda lin, c: lin[c].strip() if 0 <= c < len(lin) else ''
+    tits = []
+    for i, lin in enumerate(linhas[1:], start=1):
+        g = lambda k: cel(lin, col[k]) if k in col else ''
+        nome = g('nome')
+        if not nome:
+            continue
+        valor = num(g('valor'))
+        if not valor:
+            continue
+        abaixo = lambda d: linhas[i + d['linhas']] if d and i + d['linhas'] < len(linhas) else []
+        pago_em = data(cel(abaixo(pg), cab.index(pg['coluna']))) if pg and pg.get('coluna') in cab else None
+        sit = chave(g('situacao'))
+        pago = bool(re.search(r'quit|pag|baix|receb|liquid', sit)) and not re.search(r'aberto|pendente|parcial', sit)
+        tits.append({'tipo': tipo, 'nome': nome, 'valor': round(abs(valor), 2), 'venc': data(g('vencimento')), 'emissao': data(g('emissao')),
+                     'pago_em': pago_em if pago else None, 'pago': pago, 'doc': g('documento'), 'forma': g('forma'), 'conta': g('conta'),
+                     'linha': i + 1, 'arquivo': os.path.basename(caminho)})
+    return tits, {k: cab[c] for k, c in col.items()}
+
 def ler_avanco(caminho, tipo, regras):
     linhas = ler_tabela(caminho)
+    if linhas and linhas[0] and all(re.fullmatch(r'Text\d+', str(c).strip()) for c in linhas[0] if str(c).strip()):
+        return ler_avanco_relatorio(linhas, caminho, tipo, regras)
     cols = regras.get('colunas', {}).get('avanco', {})
     i, idx, cab = achar_colunas(linhas, cols, ['valor', 'nome'], caminho)
     tits = []
@@ -276,7 +306,37 @@ def conciliar(movs, tits, regras):
         usados_m.add(i); usados_t.add(id(t))
         linhas.append(par(movs[i], [t], nota, sim, regras))
 
-    # 2) um movimento = soma de vários títulos do mesmo fornecedor/cliente (ex.: PIX da Be Honest pagando várias NFs)
+    # 2a) um movimento = vendas SEGUIDAS do mesmo cliente/fornecedor (por data de emissão).
+    #     É como a Be Honest paga: um PIX para todas as vendas de alguns dias.
+    for i, m in enumerate(movs):
+        if i in usados_m:
+            continue
+        saida = m['valor'] < 0
+        doc = [t for t in tits if id(t) not in usados_t and (t['tipo'] == 'pagar') == saida and not t['pago'] and parecido(m['desc'], t['nome']) >= 0.5]
+        doc.sort(key=lambda t: (t['emissao'] or t['venc'] or date.min, t['doc']))
+        alvo, runs = round(abs(m['valor']) * 100), []
+        cent = [round(t['valor'] * 100) for t in doc]
+        for a in range(len(doc)):
+            soma = 0
+            for b in range(a, len(doc)):
+                soma += cent[b]
+                if soma == alvo and b > a:
+                    runs.append((a, b))
+                if soma >= alvo:
+                    break
+        if runs:
+            a, b = runs[0]
+            achou = doc[a:b + 1]
+            usados_m.add(i); usados_t.update(id(t) for t in achou)
+            lin = par(m, achou, 70, 1.0, regras)
+            ini, fim = achou[0]['emissao'] or achou[0]['venc'], achou[-1]['emissao'] or achou[-1]['venc']
+            lin['avanco'] = f'{len(achou)} títulos de {achou[0]["nome"]}, vendas de {dbr(ini)} a {dbr(fim)} (docs ' + ', '.join(t['doc'] for t in achou) + ')'
+            if len(runs) > 1:
+                lin['acao'] += f' Atenção: há {len(runs)} grupos de vendas seguidas com essa soma; confirmar qual.'
+                lin['confianca'] = 'média'
+            linhas.append(lin)
+
+    # 2b) um movimento = soma de alguns títulos (não seguidos) do mesmo fornecedor/cliente
     max_itens = regras.get('soma_max_titulos', 6)
     for i, m in enumerate(movs):
         if i in usados_m:
@@ -333,6 +393,7 @@ def conciliar(movs, tits, regras):
 
     # 5) títulos do Avanço sem movimento no banco
     de, ate = regras['_de'], regras['_ate']
+    vencidos = {}
     for t in tits:
         if id(t) in usados_t:
             continue
@@ -343,8 +404,19 @@ def conciliar(movs, tits, regras):
             linhas.append(linha(t['pago_em'], '', sinal(t), '', desc_tit([t]), 'pago sem extrato',
                                 'Está pago no Avanço nesta semana, mas não aparece no extrato: conferir a conta (outro banco? dinheiro?) ou a data.', 'baixa'))
         elif not t['pago'] and t['venc'] and t['venc'] <= ate:
-            linhas.append(linha(t['venc'], '', sinal(t), '', desc_tit([t]), 'em aberto vencido',
-                                'Venceu e não achei pagamento no extrato: conferir se foi pago (e dar baixa) ou se está atrasado.', 'baixa'))
+            vencidos.setdefault((t['tipo'], chave(t['nome']), t['venc'].strftime('%Y-%m')), []).append(t)
+    juntar = regras.get('juntar_vencidos_a_partir_de', 4)
+    for (tipo, _, mes), ts in sorted(vencidos.items(), key=lambda x: x[0][2]):
+        ts.sort(key=lambda t: (t['venc'], t['doc']))
+        acao = 'Venceu e não achei pagamento no extrato: conferir se foi pago (e dar baixa) ou se está atrasado.'
+        if len(ts) < juntar:
+            for t in ts:
+                linhas.append(linha(t['venc'], '', sinal(t), '', desc_tit([t]), 'em aberto vencido', acao, 'baixa'))
+        else:
+            total = round(sum(sinal(t) for t in ts), 2)
+            desc = (f'{len(ts)} títulos de {ts[0]["nome"]} vencidos de {dbr(ts[0]["venc"])} a {dbr(ts[-1]["venc"])} (docs '
+                    + ', '.join(t['doc'] for t in ts) + ')')
+            linhas.append(linha(ts[0]['venc'], '', total, '', desc, 'em aberto vencido', acao + ' Se já foram pagos em semanas anteriores, dar baixa em todos.', 'baixa'))
     return linhas
 
 def sinal(t):

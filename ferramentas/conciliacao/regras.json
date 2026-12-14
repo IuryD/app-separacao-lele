@@ -51,7 +51,7 @@
     {
       "padrao": "be honest|fb mercados|bhonest",
       "janela_dias": 45,
-      "sugestao": "Recebimento da Be Honest sem NF em aberto com esse valor: conferir no Financeiro do app quais NFs o PIX paga.",
+      "sugestao": "Recebimento da Be Honest sem grupo de vendas no Avanço com essa soma. Ela paga as vendas de alguns dias seguidos: conferir no Financeiro do app quais NFs o PIX paga. Se as vendas mais novas não estiverem na exportação do Avanço, exportar até hoje e rodar de novo.",
       "depois_da_baixa": "Registrar também o pagamento no Financeiro do app (Registrar pagamento)."
     },
     {
@@ -183,6 +183,23 @@
     "04740876": "ALELO",
     "47866934": "TICKET",
     "02535864": "VR BENEFICIOS",
-    "69034668": "SODEXO PLUXEE"
+    "69034668": "SODEXO PLUXEE",
+    "54368893": "BE HONEST UBERLANDIA (FB MERCADOS)"
+  },
+  "juntar_vencidos_a_partir_de": 4,
+  "relatorio_avanco_leia": "Relatório do Avanço exportado em CSV (colunas Text4, Text3...). Cada título ocupa 5 linhas: a data da quitação fica na linha de baixo.",
+  "relatorio_avanco": {
+    "documento": "Text4",
+    "nome": "Text3",
+    "situacao": "Text51",
+    "conta": "Text15",
+    "forma": "Text16",
+    "emissao": "Text34",
+    "vencimento": "Text2",
+    "valor": "Text20",
+    "pagamento_linha_abaixo": {
+      "linhas": 1,
+      "coluna": "Text2"
+    }
   }
 }
