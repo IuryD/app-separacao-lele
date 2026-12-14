@@ -1,55 +1,188 @@
 {
   "_leia": "Regras da conciliação do Lelê. Pode editar: o script lê este arquivo toda vez. Os padrões são expressões regulares em minúsculas e sem acento.",
-
   "janela_pago_dias": 5,
   "janela_aberto_dias": 20,
   "soma_max_titulos": 6,
-
   "contas": {
-    "santander": {"apelidos": ["santander"], "codigos_banco": ["033"]},
-    "tribanco":  {"apelidos": ["tribanco"],  "codigos_banco": ["634"], "entradas_sem_par": "agrupar_por_dia"}
+    "santander": {
+      "apelidos": [
+        "santander"
+      ],
+      "codigos_banco": [
+        "033"
+      ]
+    },
+    "tribanco": {
+      "apelidos": [
+        "tribanco"
+      ],
+      "codigos_banco": [
+        "634"
+      ],
+      "entradas_sem_par": "agrupar_por_dia"
+    }
   },
-
   "pistas": [
-    {"padrao": "be honest|fb mercados|bhonest",
-     "janela_dias": 45,
-     "sugestao": "Recebimento da Be Honest sem NF em aberto com esse valor: conferir no Financeiro do app quais NFs o PIX paga.",
-     "depois_da_baixa": "Registrar também o pagamento no Financeiro do app (Registrar pagamento)."},
-    {"padrao": "ceasa|ceagesp",
-     "janela_dias": 10,
-     "status": "falta lançar",
-     "sugestao": "PIX de adiantamento ao comprador da CEASA (antes de seg/qui): pode cobrir compras futuras. Lançar como adiantamento."},
-    {"padrao": "alisson",
-     "sugestao": "Alisson — folhas diversas (produto 221), pago por PIX. Lançar a conta paga no Avanço."},
-    {"padrao": "supergasbras|supergas",
-     "sugestao": "Supergasbras: a nota chega no e-mail da loja. Lançar a nota e a conta paga."},
-    {"padrao": "prat ?s|pazotti|alpinopolis|rede biz",
-     "bonificacao": true,
-     "sugestao": "Fornecedor que costuma mandar bonificação: conferir se a nota é de bonificação (sem pagamento)."},
-    {"padrao": "tarifa|cesta de servicos|manutencao conta|iof|juros",
-     "status": "falta lançar",
-     "sugestao": "Tarifa/encargo do banco: lançar como despesa bancária."}
+    {
+      "padrao": "aplicacao contamax|resgate contamax|contamax",
+      "agrupar": true,
+      "nome": "Contamax",
+      "status": "interno",
+      "sugestao": "Aplicação/resgate automático da Contamax: dinheiro da própria loja, não lançar."
+    },
+    {
+      "padrao": "^pagamento cartao de (credito|debito)",
+      "agrupar": true,
+      "nome": "de cartão (maquininha)",
+      "status": "vendas no cartão",
+      "sugestao": "Vendas no cartão caindo na conta: conferir com o relatório da maquininha (Triângulo/Cielo) do dia."
+    },
+    {
+      "padrao": "cielo|alelo|ticket|vr beneficios|sodexo|pluxee",
+      "agrupar": true,
+      "nome": "de cartão/vale (operadoras)",
+      "status": "vendas no cartão",
+      "sugestao": "Repasse de operadora de cartão/vale-alimentação: conferir com o relatório da operadora."
+    },
+    {
+      "padrao": "milagre factoring|factoring|fomento",
+      "sugestao": "Boleto de factoring: no Avanço o título está no nome do fornecedor original. Achar pelo valor e vencimento."
+    },
+    {
+      "padrao": "be honest|fb mercados|bhonest",
+      "janela_dias": 45,
+      "sugestao": "Recebimento da Be Honest sem NF em aberto com esse valor: conferir no Financeiro do app quais NFs o PIX paga.",
+      "depois_da_baixa": "Registrar também o pagamento no Financeiro do app (Registrar pagamento)."
+    },
+    {
+      "padrao": "ceasa|ceagesp",
+      "janela_dias": 10,
+      "status": "falta lançar",
+      "sugestao": "PIX de adiantamento ao comprador da CEASA (antes de seg/qui): pode cobrir compras futuras. Lançar como adiantamento."
+    },
+    {
+      "padrao": "alisson",
+      "sugestao": "Alisson — folhas diversas (produto 221), pago por PIX. Lançar a conta paga no Avanço."
+    },
+    {
+      "padrao": "supergasbras|supergas",
+      "sugestao": "Supergasbras: a nota chega no e-mail da loja. Lançar a nota e a conta paga."
+    },
+    {
+      "padrao": "prat ?s|pazotti|alpinopolis|rede biz",
+      "bonificacao": true,
+      "sugestao": "Fornecedor que costuma mandar bonificação: conferir se a nota é de bonificação (sem pagamento)."
+    },
+    {
+      "padrao": "tarifa|cesta de servicos|manutencao conta|iof|juros",
+      "status": "falta lançar",
+      "sugestao": "Tarifa/encargo do banco: lançar como despesa bancária."
+    },
+    {
+      "padrao": "tributo|darf|sef mg|receita federal|simples nacional|gnre|icms",
+      "status": "imposto",
+      "sugestao": "Imposto/guia paga: conferir se a guia está lançada no Avanço e dar baixa (ou lançar)."
+    },
+    {
+      "padrao": "algar|telefone|cemig|energia eletrica|dmae|agua|conta de",
+      "status": "conta de consumo",
+      "sugestao": "Conta de consumo (telefone, luz, água): lançar a despesa no Avanço se ainda não estiver."
+    },
+    {
+      "padrao": "fat ?cartao|fatura cartao|deb(ito)? aut",
+      "status": "falta lançar",
+      "sugestao": "Débito automático da fatura do cartão da empresa: lançar a despesa."
+    },
+    {
+      "padrao": "^pix recebido|^ted recebida",
+      "status": "identificar",
+      "sugestao": "Recebimento só com CPF/CNPJ: ver no app do banco quem pagou (cliente? Be Honest?). Se for empresa que se repete, pôr a raiz do CNPJ em regras.json > documentos.",
+      "generica": true
+    }
   ],
-
   "colunas": {
     "extrato": {
-      "data":    ["^data( (do )?(lancamento|movimento|mov))?$", "^data", "^dt\\b"],
-      "desc":    ["historico", "descricao", "lancamento", "^detalhe", "memo"],
-      "desc2":   ["^documento$|^doc$", "complemento", "favorecido|nome|origem|destino"],
-      "valor":   ["^valor( r)?$", "^valor", "^montante"],
-      "credito": ["credito|entrada"],
-      "debito":  ["debito|saida"],
-      "tipo":    ["^tipo$|^d ?c$|natureza"]
+      "data": [
+        "^data( (do )?(lancamento|movimento|mov))?$",
+        "^data",
+        "^dt\\b"
+      ],
+      "desc": [
+        "historico",
+        "descricao",
+        "lancamento",
+        "^detalhe",
+        "memo"
+      ],
+      "desc2": [
+        "^documento$|^doc$",
+        "complemento",
+        "favorecido|nome|origem|destino"
+      ],
+      "valor": [
+        "^valor( r)?$",
+        "^valor",
+        "^montante"
+      ],
+      "credito": [
+        "credito|entrada"
+      ],
+      "debito": [
+        "debito|saida"
+      ],
+      "tipo": [
+        "^tipo$|^d ?c$|natureza"
+      ]
     },
     "avanco": {
-      "nome":       ["fornecedor", "cliente", "razao social", "favorecido", "sacado", "cedente", "^nome", "pessoa", "credor", "devedor"],
-      "documento":  ["^documento|^doc\\b|^n(o|um|umero)? ?(do )?(doc|documento|titulo|nota|nf)|^titulo$|^nota|^nf"],
-      "emissao":    ["emissao", "lancamento"],
-      "vencimento": ["vencimento", "^venc", "^vcto"],
-      "pagamento":  ["(data|dt) (de |do |da )?(pagamento|pgto|recebimento|baixa|quitacao|liquidacao)", "^pagamento$|^recebimento$|^pago em|^recebido em|^baixa$|^quitacao$"],
-      "valor_pago": ["valor (pago|recebido|baixado|liquido)", "^pago$|^recebido$"],
-      "valor":      ["^valor( original| do titulo| total| r)?$", "^valor", "^total$"],
-      "situacao":   ["situacao|status|^sit\\b"]
+      "nome": [
+        "fornecedor",
+        "cliente",
+        "razao social",
+        "favorecido",
+        "sacado",
+        "cedente",
+        "^nome",
+        "pessoa",
+        "credor",
+        "devedor"
+      ],
+      "documento": [
+        "^documento|^doc\\b|^n(o|um|umero)? ?(do )?(doc|documento|titulo|nota|nf)|^titulo$|^nota|^nf"
+      ],
+      "emissao": [
+        "emissao",
+        "lancamento"
+      ],
+      "vencimento": [
+        "vencimento",
+        "^venc",
+        "^vcto"
+      ],
+      "pagamento": [
+        "(data|dt) (de |do |da )?(pagamento|pgto|recebimento|baixa|quitacao|liquidacao)",
+        "^pagamento$|^recebimento$|^pago em|^recebido em|^baixa$|^quitacao$"
+      ],
+      "valor_pago": [
+        "valor (pago|recebido|baixado|liquido)",
+        "^pago$|^recebido$"
+      ],
+      "valor": [
+        "^valor( original| do titulo| total| r)?$",
+        "^valor",
+        "^total$"
+      ],
+      "situacao": [
+        "situacao|status|^sit\\b"
+      ]
     }
+  },
+  "documentos_leia": "Raiz do CNPJ (8 primeiros números) -> nome, para PIX/TED que chegam só com o número. Só empresas; CPF de pessoa nunca entra aqui (o repositório é público).",
+  "documentos": {
+    "01027058": "CIELO",
+    "04740876": "ALELO",
+    "47866934": "TICKET",
+    "02535864": "VR BENEFICIOS",
+    "69034668": "SODEXO PLUXEE"
   }
 }

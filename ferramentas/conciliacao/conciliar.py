@@ -256,6 +256,15 @@ def candidatos(mov, tits, regras):
             nota = 55 - abs(dd) * 1.5 + sim * 40
         yield max(0, min(100, round(nota))), t, sim
 
+def nomear_documentos(movs, regras):
+    """'Ted Recebida 04740876000125' -> acrescenta o nome da empresa (raiz do CNPJ em regras.json > documentos)."""
+    docs = regras.get('documentos', {})
+    for m in movs:
+        for d in re.findall(r'\d{14}', m['desc']):
+            nome = docs.get(d[:8])
+            if nome and nome.lower() not in m['desc'].lower():
+                m['desc'] += ' ' + nome
+
 def conciliar(movs, tits, regras):
     linhas, usados_m, usados_t = [], set(), set()
 
@@ -305,14 +314,22 @@ def conciliar(movs, tits, regras):
             continue
         r = regra_do_nome(m['desc'], regras)
         cfg = regras.get('contas', {}).get(m['conta'], {})
-        if m['valor'] > 0 and cfg.get('entradas_sem_par') == 'agrupar_por_dia' and not r:
-            agrupar.setdefault((m['conta'], m['data']), []).append(m)
+        if r.get('agrupar'):
+            agrupar.setdefault((m['conta'], m['data'], r.get('nome', ''), r.get('status', 'agrupado'), r.get('sugestao', '')), []).append(m)
+            continue
+        if m['valor'] > 0 and cfg.get('entradas_sem_par') == 'agrupar_por_dia' and (not r or r.get('generica')):
+            agrupar.setdefault((m['conta'], m['data'], 'do caixa (PIX/TEF)', 'vendas do caixa',
+                                'Conferir com o fechamento de caixa do dia; não vira conta a receber.'), []).append(m)
             continue
         acao = r.get('sugestao') or ('Lançar a conta paga no Avanço (achar a nota/boleto).' if m['valor'] < 0 else 'Lançar o recebimento no Avanço (achar de quem é).')
         linhas.append(linha(m['data'], m['conta'], m['valor'], m['desc'], '', r.get('status', 'falta lançar'), acao, 'média' if r else 'baixa'))
-    for (conta, d), ms in sorted(agrupar.items()):
-        linhas.append(linha(d, conta, round(sum(x['valor'] for x in ms), 2), f'{len(ms)} entrada' + ('s' if len(ms) > 1 else '') + ' do caixa (PIX/TEF) no dia', '',
-                            'vendas do caixa', 'Conferir com o fechamento de caixa do dia; não vira conta a receber.', 'média'))
+    for (conta, d, nome, status, acao), ms in sorted(agrupar.items(), key=lambda x: (x[0][1], x[0][0], x[0][2])):
+        if len(ms) == 1:
+            desc = ms[0]['desc']
+        else:
+            tipo = 'entradas' if all(x['valor'] > 0 for x in ms) else 'saídas' if all(x['valor'] < 0 for x in ms) else 'movimentos'
+            desc = f'{len(ms)} {tipo} {nome} no dia'.replace('  ', ' ')
+        linhas.append(linha(d, conta, round(sum(x['valor'] for x in ms), 2), desc, '', status, acao, 'média'))
 
     # 5) títulos do Avanço sem movimento no banco
     de, ate = regras['_de'], regras['_ate']
@@ -365,7 +382,8 @@ def par(m, ts, nota, sim, regras):
 
 # ------------------------------------------------------------------ saída
 
-ORDEM = ['falta lançar', 'falta baixar', 'duplicado', 'conferir', 'bonificação', 'em aberto vencido', 'pago sem extrato', 'vendas do caixa', 'ok']
+ORDEM = ['falta lançar', 'identificar', 'falta baixar', 'duplicado', 'conferir', 'bonificação', 'em aberto vencido', 'pago sem extrato',
+         'imposto', 'conta de consumo', 'vendas no cartão', 'vendas do caixa', 'interno', 'ok']
 
 def gravar(linhas, caminho):
     linhas.sort(key=lambda l: (ORDEM.index(l['status']) if l['status'] in ORDEM else 0, l['data'] or date.min, l['conta'], l['valor']))
@@ -410,6 +428,7 @@ def main():
             t, c = ler_avanco(arq, tipo, regras)
             tits += t; colunas[os.path.basename(arq)] = c
 
+    nomear_documentos(movs, regras)
     linhas = gravar(conciliar(movs, tits, regras), a.saida)
 
     cont = {}

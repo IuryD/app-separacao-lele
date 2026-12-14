@@ -17,11 +17,17 @@ esperado = {
     'DISTRIBUIDORA GAMA': ['falta baixar'],                      # pago pelo Tribanco
     'ALISSON': ['falta lançar'], 'CEASA': ['falta lançar'], 'TARIFA': ['falta lançar'],
     'PAZOTTI': ['bonificação'], 'FORNECEDOR DELTA': ['em aberto vencido'], 'TRANSPORTES OMEGA': ['pago sem extrato'],
-    'entradas do caixa': ['vendas do caixa'], 'entrada do caixa': ['vendas do caixa'],
+    'entradas do caixa': ['vendas do caixa'], 'PIX RECEBIDO ANA': ['vendas do caixa'],
+    'TEF CIELO': ['vendas no cartão'],                           # maquininha no Tribanco
+    'Aplicacao Contamax': ['interno'],                           # aplicação automática: não lançar
+    '2 entradas de cartão (maquininha)': ['vendas no cartão'],   # 2 cartões no mesmo dia viram 1 linha
+    'ALELO': ['vendas no cartão'],                               # TED só com CNPJ, reconhecido pela raiz
+    'SIMPLES NACIONAL': ['imposto'],
+    'Pix Recebido 12345678909': ['identificar'],                 # só CPF, sem nome
 }
 erros = [f'{k}: esperado {v}, veio {st(k)}' for k, v in esperado.items() if st(k) != v]
 dup = [l for l in linhas if l['Status'] == 'duplicado' and 'ALFA' in l['Lançamento no Avanço']]
 if len(dup) != 1: erros.append(f'duplicado ALFA: esperado 1, veio {len(dup)}')
-if len(linhas) != 15: erros.append(f'total de linhas: esperado 15, veio {len(linhas)}')
+if len(linhas) != 21: erros.append(f'total de linhas: esperado 21, veio {len(linhas)}')
 print('\n'.join(erros) if erros else f'OK: {len(linhas)} linhas, todos os casos no lugar certo.')
 sys.exit(1 if erros else 0)

@@ -29,6 +29,11 @@ A planilha sai em CSV com ponto e vírgula. Ela abre no Google Sheets ou no Exce
 | **em aberto vencido** | Venceu e não achei no extrato: foi pago por outro meio ou está atrasado. |
 | **pago sem extrato** | Está pago no Avanço nesta semana, mas não aparece no banco. |
 | **vendas do caixa** | Entradas do Tribanco (PIX/TEF do caixa) somadas por dia, para conferir com o fechamento. |
+| **identificar** | Entrou dinheiro só com CPF/CNPJ, sem nome: ver no app do banco quem pagou. |
+| **imposto** | Guia paga (SEF MG, DARF/Simples): conferir se está lançada no Avanço. |
+| **conta de consumo** | Telefone, luz, água: lançar a despesa se ainda não estiver. |
+| **vendas no cartão** | Maquininha (Triângulo/Cielo) e operadoras de vale (Alelo, Ticket, VR, Sodexo) somadas por dia, para conferir com o relatório de cada uma. |
+| **interno** | Aplicação e resgate automático da Contamax: dinheiro da própria loja, não se lança. |
 | **ok** | Banco e Avanço batem. |
 
 A coluna **Confiança** (alta, média ou baixa) diz o quanto o casamento é seguro.
@@ -36,6 +41,7 @@ A coluna **Confiança** (alta, média ou baixa) diz o quanto o casamento é segu
 ## Ajustes sem mexer no código: `regras.json`
 - **pistas**: nomes que o script reconhece (Be Honest, CEASA, Alisson, Supergasbras, bonificações, tarifas) e a sugestão de cada um.
 - **janelas**: quantos dias de diferença aceitar entre o banco e a data do Avanço.
+- **documentos**: raiz do CNPJ (8 primeiros números) de empresas que pagam só com o número no extrato, para o script mostrar o nome. Nunca colocar CPF de pessoa aqui, porque o repositório é público.
 - **colunas**: os nomes das colunas das planilhas. Se o Avanço exportar uma coluna com outro nome, acrescente o nome aqui.
 
 Toda vez que roda, o script mostra **quais colunas do Avanço ele usou**. Confira na primeira vez.
