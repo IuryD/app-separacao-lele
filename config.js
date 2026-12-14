@@ -10,7 +10,12 @@ window.APP_CONFIG = {
   // E-mail(s) de quem pode LIBERAR pedidos (gerente).
   // Tem que ser o mesmo e-mail criado no Firebase > Authentication > Usuários
   // e o mesmo que está nas regras do Firestore.
-  gerentes: ["iury707@gmail.com", "alessandrosegismundo1990@gmail.com"],
+  gerentes: ["iury707@gmail.com", "alessandro.segismundo1990@gmail.com"],
+
+  // App Check (Firebase > App Check): chave do SITE do reCAPTCHA (pública, pode ficar aqui).
+  // tipo: "enterprise" (reCAPTCHA Enterprise, criado no Google Cloud) ou "v3" (google.com/recaptcha/admin).
+  // A chave SECRETA do v3 nunca vem para cá: ela fica só no Firebase.
+  appCheck: { chave: "6Ld7rkcuAAAAAEY72ALvH_pZzINALhxM2oylw_4u", tipo: "enterprise" },
 
   // Projeto Firebase "separacao-lele" (essas chaves podem ficar no site, são públicas
   // por natureza; quem protege os dados são as regras de segurança do Firestore).

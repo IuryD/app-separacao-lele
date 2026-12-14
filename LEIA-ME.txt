@@ -1,5 +1,23 @@
 APP DE SEPARAÇÃO DE PEDIDOS – PASSO A PASSO
 
+v55 (14/12/2026, projeto Manutenção, cache separacao-v55) — App Check
+- O app liga o App Check do Firebase com a chave do reCAPTCHA (config.js > appCheck). Serve para o Firebase só aceitar pedidos vindos do site do app, e não de scripts de fora.
+- Tipo configurado: "enterprise". Se a chave foi criada em google.com/recaptcha/admin (v3), trocar para tipo: "v3".
+- Só MEDE até alguém clicar em "Aplicar" (Enforce) no Firebase > App Check > APIs > Cloud Firestore. Clicar só depois de 2–3 dias com quase todos os acessos "verificados". Se der problema, desfazer no mesmo lugar.
+
+v54 (14/12/2026, projeto Manutenção, cache separacao-v54) — segurança do Firebase
+- Gerente só é reconhecido com o e-mail CONFIRMADO (regra gerente() em firestore.rules). Antes bastava logar com um e-mail da lista: se um deles não estivesse cadastrado no Firebase, qualquer pessoa podia criar a conta e entrar como gerente.
+  No app, o selo do topo mostra "Gerente · confirmar e-mail" até a confirmação: tocar nele > Enviar e-mail > clicar no link > Já confirmei.
+- PINs (hortifruti e notas) saíram de config/pinsHorti e config/pinsNotas, que todo aparelho lê, e foram para a coleção "pins" (pins.js): qualquer aparelho confere um PIN, só o gerente vê a lista.
+  A passagem é automática quando o gerente abre a tela do Hortifruti ou das Notas com a regra nova publicada. Até lá, continua usando a lista antiga.
+- ORDEM PARA PUBLICAR: (1) publicar o app (merge); (2) cada gerente confirma o e-mail pelo selo do topo; (3) só depois colar firestore.rules no Firebase e publicar; (4) gerente abre Recebimento hortifruti e Notas que chegaram (os PINs passam sozinhos).
+  Se publicar as regras antes do passo 2, o gerente perde o acesso de gerente até confirmar o e-mail.
+- E-mail do gerente Alessandro corrigido para a forma COM ponto (é assim que a conta está em Authentication > Usuários). Antes o app e as regras não o reconheciam como gerente.
+
+v53 (14/12/2026, projeto Manutenção, cache separacao-v53) — sw.js restaurado
+- Na v49 o arquivo sw.js foi salvo vazio sem querer. Sem ele o app não abre com internet fraca e o "Compartilhar > Separação" do WhatsApp não importa a pick list.
+- Voltou o sw.js da v48 (mesmo código), com o cache novo separacao-v53 e o notas.js na lista de arquivos guardados para usar sem internet.
+
 v52 (11/12/2026, projeto Recebimento) — notas recebidas zeram no fim do dia
 - Aba "Chegaram hoje": todo mundo vê só as notas recebidas no dia; na virada do dia a lista fica vazia.
 - Gerente tem a aba "Últimos 15 dias" com o histórico (mais velhas que 15 dias saem sozinhas). A aba "Sem boleto" continua mostrando a nota até o boleto chegar.

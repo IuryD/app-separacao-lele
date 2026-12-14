@@ -19,13 +19,13 @@
 (function(){
   if (typeof S === 'undefined' || typeof render !== 'function') return;
 
-  const NT = {sess: null, pins: [], pinsHorti: [], notas: new Map(), sub: null, subPins: null, filtro: 'chegar', busca: '', pin: '', abrir: null, aviso: ''};
+  // pins/pinsHorti: listas antigas em config · lista/listaHorti: o que o gerente vê (ver pins.js)
+  const NT = {sess: null, pins: [], pinsHorti: [], lista: [], listaHorti: [], subG: null, notas: new Map(), sub: null, subPins: null, filtro: 'chegar', busca: '', pin: '', abrir: null, aviso: ''};
   window.NT = NT;
   // Só entram notas emitidas a partir desta data (as de novembro/2026 ficam de fora)
   NT.desde = '2026-12-01';
   try{ const ss = JSON.parse(localStorage.getItem('nt.sess') || 'null'); if (ss && Date.now() - ss.t < 12 * 3600e3) NT.sess = ss; }catch(e){}
 
-  const hashPin = async pin => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('lele-horti:' + pin)))].map(b => b.toString(16).padStart(2, '0')).join('');
   const real = v => 'R$ ' + (+v || 0).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const dig = s => String(s || '').replace(/\D/g, '');
   const dataBR = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
@@ -39,10 +39,13 @@
     if (!S.db || !S.uid) return;
     if (!NT.subPins){
       NT.subPins = [
-        S.db.collection('config').doc('pinsNotas').onSnapshot(d => { NT.pins = (d.exists && d.data().lista) || []; redesenhar(); }, () => {}),
-        S.db.collection('config').doc('pinsHorti').onSnapshot(d => { NT.pinsHorti = (d.exists && d.data().lista) || []; }, () => {})
+        S.db.collection('config').doc('pinsNotas').onSnapshot(d => { NT.pins = (d.exists && d.data().lista) || []; if (NT.subG) NT.subG.forEach(x => x.juntar()); else redesenhar(); }, () => {}),
+        S.db.collection('config').doc('pinsHorti').onSnapshot(d => { NT.pinsHorti = (d.exists && d.data().lista) || []; if (NT.subG) NT.subG.forEach(x => x.juntar()); }, () => {})
       ];
     }
+    if (S.admin && !NT.subG) NT.subG = [PINS.assinarGerente('notas', () => NT.pins, l => { NT.lista = l; redesenhar(); }),
+                                        PINS.assinarGerente('horti', () => NT.pinsHorti, l => { NT.listaHorti = l; redesenhar(); })];
+    if (!S.admin && NT.subG){ NT.subG.forEach(x => x.parar()); NT.subG = null; NT.lista = []; NT.listaHorti = []; }
     if (!NT.sub && liberado()){
       // Para chegar: todas · Chegaram: só os últimos 15 dias
       const desde = new Date(Date.now() - 15 * 864e5).toISOString();
@@ -64,10 +67,10 @@
     if (d === 'C') NT.pin = ''; else if (d === '<') NT.pin = NT.pin.slice(0, -1); else if (NT.pin.length < 4) NT.pin += d;
     const el = $('#ntDots'); if (el) el.textContent = '●'.repeat(NT.pin.length) + '○'.repeat(4 - NT.pin.length);
     if (NT.pin.length === 4){
-      const h = await hashPin(NT.pin); NT.pin = '';
-      const p = NT.pins.find(x => x.hash === h);
-      if (!p){ toast('PIN incorreto.', 'err'); try{ beep(false); }catch(e){} render(); return; }
-      NT.sess = {nome: p.nome, t: Date.now()}; localStorage.setItem('nt.sess', JSON.stringify(NT.sess)); render();
+      const pin = NT.pin; NT.pin = '';
+      const nome = await PINS.conferir('notas', pin, NT.pins);
+      if (nome === null){ toast('PIN incorreto.', 'err'); try{ beep(false); }catch(e){} render(); return; }
+      NT.sess = {nome, t: Date.now()}; localStorage.setItem('nt.sess', JSON.stringify(NT.sess)); render();
     }
   }
 
@@ -187,7 +190,7 @@
         <div class="mut">Confirmação das notas que chegaram na loja</div>
         <div id="ntDots" style="font-size:30px;letter-spacing:10px;margin:12px 0">○○○○</div>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${['1','2','3','4','5','6','7','8','9','C','0','<'].map(k => `<button data-k="${k}" style="font-size:24px;min-height:60px">${k === '<' ? '⌫' : k}</button>`).join('')}</div>
-        ${!NT.pins.length ? '<p class="mut" style="margin-top:12px">Nenhum PIN cadastrado ainda. O gerente cadastra nesta mesma tela.</p>' : ''}</div>`;
+        <p class="mut" style="margin-top:12px">Sem PIN? O gerente cadastra nesta mesma tela.</p></div>`;
       app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => digitarPin(b.dataset.k));
       return;
     }
@@ -212,12 +215,12 @@
     if (NT.abrir && NT.filtro === 'chegar'){ const a = NT.notas.get(NT.abrir); if (a && a.status === 'aguardando') lista = [a, ...lista.filter(n => n.id !== a.id)]; }
     h += lista.length ? lista.map(cartaoNota).join('') : `<div class="mut" style="padding:10px 2px">${NT.filtro === 'chegar' ? (NT.notas.size || NT.sub ? 'Nenhuma nota esperando chegar.' : 'Carregando…') : NT.filtro === 'semboleto' ? 'Nenhuma nota sem boleto.' : NT.filtro === 'historico' ? 'Nenhuma nota recebida nos últimos 15 dias.' : 'Nenhuma nota recebida hoje.'}</div>`;
     if (S.admin){
-      const pinsTxt = NT.pins.length ? `<table style="margin-top:6px">${NT.pins.map((p, i) => `<tr><td>${esc(p.nome)}</td><td class="num"><button class="ghost" onclick="NT.removerPin(${i})" style="color:var(--red);min-height:32px">Remover</button></td></tr>`).join('')}</table>` : '<div class="mut" style="margin:6px 0">Nenhum cadastrado.</div>';
+      const pinsTxt = NT.lista.length ? `<table style="margin-top:6px">${NT.lista.map((p, i) => `<tr><td>${esc(p.nome)}</td><td class="num"><button class="ghost" onclick="NT.removerPin(${i})" style="color:var(--red);min-height:32px">Remover</button></td></tr>`).join('')}</table>` : '<div class="mut" style="margin:6px 0">Nenhum cadastrado.</div>';
       h += `<div class="card" style="margin-top:14px"><b>Quem pode receber nota (PIN)</b>${pinsTxt}
         <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input id="ntNome" placeholder="Nome" style="flex:2;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">
         <input id="ntPin" inputmode="numeric" maxlength="4" placeholder="PIN" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">
         <button class="pri" onclick="NT.addPin()" style="min-height:40px">Adicionar</button></div>
-        ${NT.pinsHorti.some(p => !NT.pins.some(x => x.hash === p.hash)) ? `<button onclick="NT.copiarHorti()" style="margin-top:8px;width:100%">Copiar os PINs do recebimento do hortifruti (${NT.pinsHorti.length})</button>` : ''}
+        ${NT.listaHorti.some(p => !NT.lista.some(x => x.hash === p.hash)) ? `<button onclick="NT.copiarHorti()" style="margin-top:8px;width:100%">Copiar os PINs do recebimento do hortifruti (${NT.listaHorti.length})</button>` : ''}
         <p class="mut" style="margin:8px 0 0">A lista de notas vem do Avanço (pré-notas do manifesto). Peça ao Claude "atualizar notas do recebimento" para puxar as novas.${NT.syncEm ? ' Última atualização: ' + horaBR(NT.syncEm) + '.' : ''}</p></div>`;
     }
     root.innerHTML = h;
@@ -245,15 +248,19 @@
   NT.addPin = async () => {
     const nome = $('#ntNome').value.trim(), pin = $('#ntPin').value.trim();
     if (!nome || !/^\d{4}$/.test(pin)){ toast('Digite o nome e um PIN de 4 números.', 'err'); return; }
-    const hash = await hashPin(pin);
-    if (NT.pins.some(p => p.hash === hash)){ toast('Esse PIN já é de outra pessoa. Escolha outro.', 'err'); return; }
-    await S.db.collection('config').doc('pinsNotas').set({lista: [...NT.pins, {nome, hash}]}).then(() => toast('PIN de ' + nome + ' cadastrado.', 'ok')).catch(e => toast('Erro: ' + e.message, 'err'));
+    const hash = await PINS.hash(pin);
+    if (NT.lista.some(p => p.hash === hash)){ toast('Esse PIN já é de outra pessoa. Escolha outro.', 'err'); return; }
+    await PINS.adicionar('notas', nome, hash, NT.pins).then(() => toast('PIN de ' + nome + ' cadastrado.', 'ok')).catch(e => toast('Erro: ' + e.message, 'err'));
   };
-  NT.removerPin = i => { const p = NT.pins[i]; if (!confirm('Remover o PIN de ' + p.nome + '?')) return; S.db.collection('config').doc('pinsNotas').set({lista: NT.pins.filter((_, j) => j !== i)}); };
-  NT.copiarHorti = () => {
-    const novos = NT.pinsHorti.filter(p => !NT.pins.some(x => x.hash === p.hash));
+  NT.removerPin = i => { const p = NT.lista[i]; if (!confirm('Remover o PIN de ' + p.nome + '?')) return; PINS.remover('notas', p, NT.pins).catch(e => toast('Erro: ' + e.message, 'err')); };
+  NT.copiarHorti = async () => {
+    const novos = NT.listaHorti.filter(p => !NT.lista.some(x => x.hash === p.hash));
     if (!confirm('Copiar ' + novos.length + ' PIN(s) do hortifruti: ' + novos.map(p => p.nome).join(', ') + '?')) return;
-    S.db.collection('config').doc('pinsNotas').set({lista: [...NT.pins, ...novos]}).then(() => toast('PINs copiados.', 'ok')).catch(e => toast('Erro: ' + e.message, 'err'));
+    try{
+      if (PINS.regraOk){ for (const p of novos) await PINS.adicionar('notas', p.nome, p.hash, NT.pins); }
+      else await S.db.collection('config').doc('pinsNotas').set({lista: [...NT.pins, ...novos.map(p => ({nome: p.nome, hash: p.hash}))]});
+      toast('PINs copiados.', 'ok');
+    }catch(e){ toast('Erro: ' + e.message, 'err'); }
   };
 
   /* ---------- Atalho na tela inicial ---------- */
