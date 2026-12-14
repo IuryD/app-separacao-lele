@@ -1,5 +1,10 @@
 APP DE SEPARAÇÃO DE PEDIDOS – PASSO A PASSO
 
+v55 (14/12/2026, projeto Manutenção, cache separacao-v55) — App Check
+- O app liga o App Check do Firebase com a chave do reCAPTCHA (config.js > appCheck). Serve para o Firebase só aceitar pedidos vindos do site do app, e não de scripts de fora.
+- Tipo configurado: "enterprise". Se a chave foi criada em google.com/recaptcha/admin (v3), trocar para tipo: "v3".
+- Só MEDE até alguém clicar em "Aplicar" (Enforce) no Firebase > App Check > APIs > Cloud Firestore. Clicar só depois de 2–3 dias com quase todos os acessos "verificados". Se der problema, desfazer no mesmo lugar.
+
 v54 (14/12/2026, projeto Manutenção, cache separacao-v54) — segurança do Firebase
 - Gerente só é reconhecido com o e-mail CONFIRMADO (regra gerente() em firestore.rules). Antes bastava logar com um e-mail da lista: se um deles não estivesse cadastrado no Firebase, qualquer pessoa podia criar a conta e entrar como gerente.
   No app, o selo do topo mostra "Gerente · confirmar e-mail" até a confirmação: tocar nele > Enviar e-mail > clicar no link > Já confirmei.
