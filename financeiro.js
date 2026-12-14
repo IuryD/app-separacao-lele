@@ -40,19 +40,25 @@
   function assinar(){
     if (FIN.sub || !S.db || !S.admin) return;
     // duas consultas: o documento vale se estiver em qualquer uma (fica a versão mais nova)
-    const src = [null, null];
+    const src = [null, null], srv = [false, false];
     const aplicar = q => snap => {
       src[q] = new Map(snap.docs.map(d => [d.id, {id: d.id, ...d.data()}]));
+      if (!snap.metadata.fromCache) srv[q] = true;
       if (!src[0] || !src[1]) return;
       const m = new Map(src[0]);
       for (const [id, d] of src[1]){ const a = m.get(id); if (!a || (d.em || '') >= (a.em || '')) m.set(id, d); }
-      FIN.docs = m; FIN.ok = true; FIN.aviso = ''; semearPagas(); sincronizar(); redesenhar();
+      FIN.docs = m; FIN.ok = true; FIN.aviso = '';
+      // só cria títulos sozinho depois que as duas listas vieram do servidor (o cache do aparelho pode estar incompleto
+      // e aí o app achava que o título não existia e gravava por cima — perdeu nº/valor da NF em 10/12/2026)
+      FIN.srv = srv[0] && srv[1];
+      if (FIN.srv){ semearPagas(); sincronizar(); }
+      redesenhar();
     };
     const erro = e => { FIN.sub = null; FIN.aviso = 'Não consegui ler o financeiro (' + (e.code || e.message) + '). Se aparecer "permission-denied", falta publicar a regra "financeiro" no Firebase (Firestore > Regras).'; redesenhar(); };
     const desde = new Date(Date.now() - 180 * 864e5).toISOString();
     // em aberto: todos, de qualquer data · o resto (pagos e pagamentos): mexidos nos últimos 180 dias
-    FIN.sub = [S.db.collection(COL).where('quitado', '==', false).onSnapshot(aplicar(0), erro),
-               S.db.collection(COL).where('em', '>=', desde).onSnapshot(aplicar(1), erro)];
+    FIN.sub = [S.db.collection(COL).where('quitado', '==', false).onSnapshot({includeMetadataChanges: true}, aplicar(0), erro),
+               S.db.collection(COL).where('em', '>=', desde).onSnapshot({includeMetadataChanges: true}, aplicar(1), erro)];
   }
   const titulos = () => [...FIN.docs.values()].filter(d => d.tipo === 'titulo');
   const pagamentos = () => [...FIN.docs.values()].filter(d => d.tipo === 'pagamento').sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.criadoEm || '').localeCompare(a.criadoEm || ''));
@@ -76,6 +82,12 @@
   }
 
   // o pedido já tem título? (o do próprio pedido P_<id> ou uma NF ligada a ele)
+  // grava um título novo só se ele ainda não existir no servidor (nunca sobrescreve)
+  const criarTitulo = (id, t) => S.db.runTransaction(async tx => {
+    const ref = S.db.collection(COL).doc(id), s = await tx.get(ref);
+    if (s.exists){ FIN.docs.set(id, {id, ...s.data()}); return false; }
+    tx.set(ref, t); return true;
+  });
   const temTitulo = pid => FIN.docs.has('P_' + pid) || [...FIN.docs.values()].some(d => d.tipo === 'titulo' && d.pedidoId === pid);
 
   /* ---------- Pedido liberado vira título ---------- */
@@ -104,11 +116,11 @@
     const lb = S.lib.get(p.id); if (diaDe((lb && lb.em) || new Date().toISOString()) <= NF_ATE) return;   // até 04/12 a venda já entrou pela NF
     const t = tituloDoPedido(p, lb, v);
     FIN.docs.set(id, {id, ...t});
-    S.db.collection(COL).doc(id).set(t).catch(e => toast('Financeiro: não gravei o título de ' + p.loja + ' (' + (e.code || e.message) + ').', 'warn'));
+    criarTitulo(id, t).catch(e => toast('Financeiro: não gravei o título de ' + p.loja + ' (' + (e.code || e.message) + ').', 'warn'));
   };
   // pedidos liberados que ainda não têm título (ex.: liberado antes desta versão ou em outro aparelho)
   function sincronizar(){
-    if (!FIN.ok || !S.admin || !S.db) return;
+    if (!FIN.ok || !FIN.srv || !S.admin || !S.db) return;
     // só olha os últimos 150 dias: título pago há mais tempo não é baixado e não pode ser recriado
     const lim = new Date(Date.now() - 150 * 864e5).toISOString();
     for (const p of S.pedidos.values()){ const lb = S.lib.get(p.id); if (lb && (lb.em || '') >= lim && !temTitulo(p.id)) FIN.aoLiberar(p); }
@@ -116,7 +128,7 @@
       if (!h || !h.liberadoEm || h.liberadoEm < lim || diaDe(h.liberadoEm) <= NF_ATE || !h.valor || !(h.valor.liq > 0) || temTitulo(id) || S.pedidos.has(id)) continue;
       const t = tituloDoPedido({id, picklist: h.picklist, loja: h.loja}, {em: h.liberadoEm}, h.valor.liq);
       FIN.docs.set('P_' + id, {id: 'P_' + id, ...t});
-      S.db.collection(COL).doc('P_' + id).set(t).catch(() => {});
+      criarTitulo('P_' + id, t).catch(() => {});
     }
   }
   // vendas do histórico de antes do financeiro (sem data de liberação gravada)
@@ -170,7 +182,7 @@
     [327,'2026-12-03',444.65],[328,'2026-12-04',395.14],[329,'2026-12-04',355]];
   let semeando = false;
   async function semearPagas(){
-    if (semeando || !FIN.ok || !S.admin || !S.db || (S.cfg && S.cfg.finSeedNf329)) return;
+    if (semeando || !FIN.ok || !FIN.srv || !S.admin || !S.db || (S.cfg && S.cfg.finSeedNf329)) return;
     semeando = true;
     const agora = new Date().toISOString(), b = S.db.batch(); let n = 0;
     // loja: acha no histórico/pedidos do app a venda do mesmo dia (±1) com o mesmo valor
