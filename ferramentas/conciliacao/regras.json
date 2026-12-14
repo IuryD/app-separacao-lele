@@ -1,55 +1,210 @@
 {
-  "_leia": "Regras da conciliação do Lelê. Pode editar: o script lê este arquivo toda vez. Os padrões são expressões regulares em minúsculas e sem acento.",
-
+  "_leia": "Regras da conciliação do Lelê. Pode editar: o script lê este arquivo toda vez. Os padrões são expressões regulares em minúsculas e sem acento. Use \\b nas pontas de palavras curtas (ex.: \\biof\\b) para não casar dentro de outra palavra.",
   "janela_pago_dias": 5,
   "janela_aberto_dias": 20,
   "soma_max_titulos": 6,
-
-  "contas": {
-    "santander": {"apelidos": ["santander"], "codigos_banco": ["033"]},
-    "tribanco":  {"apelidos": ["tribanco"],  "codigos_banco": ["634"], "entradas_sem_par": "agrupar_por_dia"}
-  },
-
-  "pistas": [
-    {"padrao": "be honest|fb mercados|bhonest",
-     "janela_dias": 45,
-     "sugestao": "Recebimento da Be Honest sem NF em aberto com esse valor: conferir no Financeiro do app quais NFs o PIX paga.",
-     "depois_da_baixa": "Registrar também o pagamento no Financeiro do app (Registrar pagamento)."},
-    {"padrao": "ceasa|ceagesp",
-     "janela_dias": 10,
-     "status": "falta lançar",
-     "sugestao": "PIX de adiantamento ao comprador da CEASA (antes de seg/qui): pode cobrir compras futuras. Lançar como adiantamento."},
-    {"padrao": "alisson",
-     "sugestao": "Alisson — folhas diversas (produto 221), pago por PIX. Lançar a conta paga no Avanço."},
-    {"padrao": "supergasbras|supergas",
-     "sugestao": "Supergasbras: a nota chega no e-mail da loja. Lançar a nota e a conta paga."},
-    {"padrao": "prat ?s|pazotti|alpinopolis|rede biz",
-     "bonificacao": true,
-     "sugestao": "Fornecedor que costuma mandar bonificação: conferir se a nota é de bonificação (sem pagamento)."},
-    {"padrao": "tarifa|cesta de servicos|manutencao conta|iof|juros",
-     "status": "falta lançar",
-     "sugestao": "Tarifa/encargo do banco: lançar como despesa bancária."}
+  "aberto_emitido_desde": "2026-12-01",
+  "_aberto_emitido_desde": "Contas a pagar em aberto emitidas antes desta data não entram em \"em aberto vencido\" (ainda podem casar com um pagamento). Deixe vazio para listar todos.",
+  "contas_avanco_sem_extrato": [
+    "tesouraria"
   ],
-
+  "_contas_avanco_sem_extrato": "Contas do Avanço que não têm extrato (Conta tesouraria = dinheiro): títulos pagos por elas não viram \"pago sem extrato\" nem casam com o banco.",
+  "cobradores": [
+    {
+      "padrao": "factoring|fomento mercantil|securitizadora"
+    },
+    {
+      "padrao": "\\bfundo de invest|\\bfidc\\b"
+    },
+    {
+      "padrao": "\\barmazens m"
+    },
+    {
+      "padrao": "\\bsef mg\\b|sef mg receita|secretaria (de )?(estado )?(da |de )?fazenda"
+    }
+  ],
+  "_cobradores": "Quem cobra o boleto é outra empresa: casa pelo valor e pela data, mesmo com nome diferente. Boletos em nome de pessoa física vão no regras.local.json (fora do GitHub) com \"conferir\": true: saem como \"conferir\" com confiança média.",
+  "contas": {
+    "santander": {
+      "apelidos": [
+        "santander"
+      ],
+      "codigos_banco": [
+        "033"
+      ],
+      "entradas_sem_par": "agrupar_por_dia",
+      "entradas_padrao": "^pix recebido",
+      "_entradas_padrao": "Só PIX recebido sem par de até \"entradas_valor_max\" reais vira \"vendas do caixa\" somado por dia. TED e PIX maiores ficam para identificar.",
+      "entradas_valor_max": 1000
+    },
+    "tribanco": {
+      "apelidos": [
+        "tribanco"
+      ],
+      "codigos_banco": [
+        "634"
+      ],
+      "entradas_sem_par": "agrupar_por_dia"
+    }
+  },
+  "pistas": [
+    {
+      "padrao": "contamax",
+      "status": "aplicação automática",
+      "sem_titulo": true,
+      "agrupar_por_dia": true,
+      "rotulo": "aplicação/resgate Contamax",
+      "sugestao": "Aplicação ou resgate automático do banco (Contamax): não é pagamento nem recebimento, não lançar."
+    },
+    {
+      "padrao": "pagamento cartao de (credito|debito)|\\bpluxee\\b|\\balelo\\b|\\bsodexo\\b|\\bticket\\b",
+      "status": "recebimento de cartão",
+      "sem_titulo": true,
+      "agrupar_por_dia": true,
+      "rotulo": "depósito de cartão/vale",
+      "sugestao": "Depósito de vendas no cartão ou vale (Triângulo, Cielo, Pluxee...): conferir com o relatório da adquirente."
+    },
+    {
+      "padrao": "\\bunica\\b",
+      "status": "recebimento de cartão",
+      "sem_titulo": true,
+      "agrupar_por_dia": true,
+      "rotulo": "depósito da Única (cartão)",
+      "sugestao": "Depósito das vendas no cartão (Única): conferir com o relatório da adquirente."
+    },
+    {
+      "padrao": "tribanco|\\b634\\b",
+      "status": "transferência entre contas",
+      "sem_titulo": true,
+      "sugestao": "Transferência entre as contas Tribanco e Santander: não lançar como pagamento/recebimento."
+    },
+    {
+      "padrao": "be honest|fb mercados|bhonest",
+      "janela_dias": 45,
+      "sugestao": "Recebimento da Be Honest sem NF em aberto com esse valor: conferir no Financeiro do app quais NFs o PIX paga.",
+      "depois_da_baixa": "Registrar também o pagamento no Financeiro do app (Registrar pagamento)."
+    },
+    {
+      "padrao": "ceasa|ceagesp",
+      "janela_dias": 10,
+      "status": "falta lançar",
+      "sugestao": "PIX de adiantamento ao comprador da CEASA (antes de seg/qui): pode cobrir compras futuras. Lançar como adiantamento."
+    },
+    {
+      "padrao": "alisson",
+      "sugestao": "Alisson — folhas diversas (produto 221), pago por PIX. Lançar a conta paga no Avanço."
+    },
+    {
+      "padrao": "supergasbras|supergas",
+      "sugestao": "Supergasbras: a nota chega no e-mail da loja. Lançar a nota e a conta paga."
+    },
+    {
+      "padrao": "prat ?s|pazotti|alpinopolis|rede biz",
+      "bonificacao": true,
+      "sugestao": "Fornecedor que costuma mandar bonificação: conferir se a nota é de bonificação (sem pagamento)."
+    },
+    {
+      "padrao": "\\b(tarifa|cesta de servicos|manutencao conta|iof|juros)\\b",
+      "status": "falta lançar",
+      "sugestao": "Tarifa/encargo do banco: lançar como despesa bancária."
+    }
+  ],
   "colunas": {
     "extrato": {
-      "data":    ["^data( (do )?(lancamento|movimento|mov))?$", "^data", "^dt\\b"],
-      "desc":    ["historico", "descricao", "lancamento", "^detalhe", "memo"],
-      "desc2":   ["^documento$|^doc$", "complemento", "favorecido|nome|origem|destino"],
-      "valor":   ["^valor( r)?$", "^valor", "^montante"],
-      "credito": ["credito|entrada"],
-      "debito":  ["debito|saida"],
-      "tipo":    ["^tipo$|^d ?c$|natureza"]
+      "data": [
+        "^data( (do )?(lancamento|movimento|mov))?$",
+        "^data",
+        "^dt\\b"
+      ],
+      "desc": [
+        "historico",
+        "descricao",
+        "lancamento",
+        "^detalhe",
+        "memo"
+      ],
+      "desc2": [
+        "^documento$|^doc$",
+        "complemento",
+        "favorecido|nome|origem|destino"
+      ],
+      "valor": [
+        "^valor( r)?$",
+        "^valor",
+        "^montante"
+      ],
+      "credito": [
+        "credito|entrada"
+      ],
+      "debito": [
+        "debito|saida"
+      ],
+      "tipo": [
+        "^tipo$|^d ?c$|natureza"
+      ]
     },
     "avanco": {
-      "nome":       ["fornecedor", "cliente", "razao social", "favorecido", "sacado", "cedente", "^nome", "pessoa", "credor", "devedor"],
-      "documento":  ["^documento|^doc\\b|^n(o|um|umero)? ?(do )?(doc|documento|titulo|nota|nf)|^titulo$|^nota|^nf"],
-      "emissao":    ["emissao", "lancamento"],
-      "vencimento": ["vencimento", "^venc", "^vcto"],
-      "pagamento":  ["(data|dt) (de |do |da )?(pagamento|pgto|recebimento|baixa|quitacao|liquidacao)", "^pagamento$|^recebimento$|^pago em|^recebido em|^baixa$|^quitacao$"],
-      "valor_pago": ["valor (pago|recebido|baixado|liquido)", "^pago$|^recebido$"],
-      "valor":      ["^valor( original| do titulo| total| r)?$", "^valor", "^total$"],
-      "situacao":   ["situacao|status|^sit\\b"]
+      "nome": [
+        "fornecedor",
+        "cliente",
+        "razao social",
+        "favorecido",
+        "sacado",
+        "cedente",
+        "^nome",
+        "pessoa",
+        "credor",
+        "devedor"
+      ],
+      "documento": [
+        "^documento|^doc\\b|^n(o|um|umero)? ?(do )?(doc|documento|titulo|nota|nf)|^titulo$|^nota|^nf"
+      ],
+      "emissao": [
+        "emissao",
+        "lancamento"
+      ],
+      "vencimento": [
+        "vencimento",
+        "^venc",
+        "^vcto"
+      ],
+      "pagamento": [
+        "(data|dt) (de |do |da )?(pagamento|pgto|recebimento|baixa|quitacao|liquidacao)",
+        "^pagamento$|^recebimento$|^pago em|^recebido em|^baixa$|^quitacao$"
+      ],
+      "valor_pago": [
+        "valor (pago|recebido|baixado|liquido)",
+        "^pago$|^recebido$"
+      ],
+      "valor": [
+        "^valor( original| do titulo| total| r)?$",
+        "^valor",
+        "^total$"
+      ],
+      "situacao": [
+        "situacao|status|^sit\\b"
+      ]
+    }
+  },
+  "avanco_arquivo_dados": {
+    "_leia": "Relatório \"Contas a Pagar\" do Avanço salvo como Arquivo de Dados (colunas Text4, Text3...). Posições contadas a partir de 0 (0 = 1ª coluna). Se o Avanço deslocar tudo em uma coluna, o script acha sozinho.",
+    "coluna_valor": "Text46",
+    "linha1": {
+      "documento": 0,
+      "nome": 1,
+      "situacao": 2,
+      "conta": 3,
+      "categoria_cod": 4,
+      "categoria": 5,
+      "emissao": 6,
+      "vencimento": 7
+    },
+    "linha2": {
+      "competencia": 6,
+      "pagamento": 7
+    },
+    "linha3": {
+      "valor_pago": "valor"
     }
   }
 }
