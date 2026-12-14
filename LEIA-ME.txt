@@ -7,6 +7,7 @@ v54 (14/12/2026, projeto Manutenção, cache separacao-v54) — segurança do Fi
   A passagem é automática quando o gerente abre a tela do Hortifruti ou das Notas com a regra nova publicada. Até lá, continua usando a lista antiga.
 - ORDEM PARA PUBLICAR: (1) publicar o app (merge); (2) cada gerente confirma o e-mail pelo selo do topo; (3) só depois colar firestore.rules no Firebase e publicar; (4) gerente abre Recebimento hortifruti e Notas que chegaram (os PINs passam sozinhos).
   Se publicar as regras antes do passo 2, o gerente perde o acesso de gerente até confirmar o e-mail.
+- E-mail do gerente Alessandro corrigido para a forma COM ponto (é assim que a conta está em Authentication > Usuários). Antes o app e as regras não o reconheciam como gerente.
 
 v53 (14/12/2026, projeto Manutenção, cache separacao-v53) — sw.js restaurado
 - Na v49 o arquivo sw.js foi salvo vazio sem querer. Sem ele o app não abre com internet fraca e o "Compartilhar > Separação" do WhatsApp não importa a pick list.

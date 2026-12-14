@@ -9,7 +9,7 @@ service cloud.firestore {
     // com um e-mail da lista que ainda não esteja cadastrado e entrar como gerente.
     function gerente() {
       return logado() && request.auth.token.get('email_verified', false) == true
-        && request.auth.token.get('email', '').lower() in ['iury707@gmail.com', 'alessandrosegismundo1990@gmail.com'];
+        && request.auth.token.get('email', '').lower() in ['iury707@gmail.com', 'alessandro.segismundo1990@gmail.com'];
     }
 
     // Pedidos: qualquer aparelho com o app lê e marca a separação.
