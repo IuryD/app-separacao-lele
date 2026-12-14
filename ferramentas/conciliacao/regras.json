@@ -1,8 +1,33 @@
 {
-  "_leia": "Regras da conciliação do Lelê. Pode editar: o script lê este arquivo toda vez. Os padrões são expressões regulares em minúsculas e sem acento.",
+  "_leia": "Regras da conciliação do Lelê. Pode editar: o script lê este arquivo toda vez. Os padrões são expressões regulares em minúsculas e sem acento. Use \\b nas pontas de palavras curtas (ex.: \\biof\\b) para não casar dentro de outra palavra.",
   "janela_pago_dias": 5,
   "janela_aberto_dias": 20,
   "soma_max_titulos": 6,
+  "aberto_emitido_desde": "2026-12-01",
+  "_aberto_emitido_desde": "Contas a pagar em aberto emitidas antes desta data não entram em \"em aberto vencido\" (ainda podem casar com um pagamento). Deixe vazio para listar todos.",
+  "contas_avanco_sem_extrato": [
+    "tesouraria"
+  ],
+  "_contas_avanco_sem_extrato": "Contas do Avanço que não têm extrato (Conta tesouraria = dinheiro): títulos pagos por elas não viram \"pago sem extrato\" nem casam com o banco.",
+  "categorias_avanco_sem_extrato": [
+    "taxa de maquininha"
+  ],
+  "_categorias_avanco_sem_extrato": "Categorias do Avanço que não aparecem no extrato (taxa descontada direto do repasse): títulos pagos delas não viram \"pago sem extrato\".",
+  "cobradores": [
+    {
+      "padrao": "factoring|fomento mercantil|securitizadora"
+    },
+    {
+      "padrao": "\\bfundo de invest|\\bfidc\\b"
+    },
+    {
+      "padrao": "\\barmazens m"
+    },
+    {
+      "padrao": "\\bsef mg\\b|sef mg receita|secretaria (de )?(estado )?(da |de )?fazenda"
+    }
+  ],
+  "_cobradores": "Quem cobra o boleto é outra empresa: casa pelo valor e pela data, mesmo com nome diferente. Boletos em nome de pessoa física vão no regras.local.json (fora do GitHub) com \"conferir\": true: saem como \"conferir\" com confiança média.",
   "contas": {
     "santander": {
       "apelidos": [
@@ -10,7 +35,11 @@
       ],
       "codigos_banco": [
         "033"
-      ]
+      ],
+      "entradas_sem_par": "agrupar_por_dia",
+      "entradas_padrao": "^pix recebido",
+      "_entradas_padrao": "Só PIX recebido sem par de até \"entradas_valor_max\" reais vira \"vendas do caixa\" somado por dia. TED e PIX maiores ficam para identificar.",
+      "entradas_valor_max": 1000
     },
     "tribanco": {
       "apelidos": [
@@ -24,41 +53,41 @@
   },
   "pistas": [
     {
-      "padrao": "aplicacao contamax|resgate contamax|contamax",
-      "agrupar": true,
-      "nome": "Contamax",
-      "status": "interno",
-      "sugestao": "Aplicação/resgate automático da Contamax: dinheiro da própria loja, não lançar."
+      "padrao": "contamax",
+      "status": "aplicação automática",
+      "sem_titulo": true,
+      "agrupar_por_dia": true,
+      "rotulo": "aplicação/resgate Contamax",
+      "sugestao": "Aplicação ou resgate automático do banco (Contamax): não é pagamento nem recebimento, não lançar.",
+      "casa_sem_pessoa": true,
+      "_casa_sem_pessoa": "Se a aplicação foi lançada no Avanço (título sem pessoa, mesmo valor), casa com ela."
     },
     {
-      "padrao": "lele supermercado|a e r supermercado|proprio cnpj",
-      "agrupar": true,
-      "nome": "entre contas do Lelê",
-      "status": "interno",
-      "sugestao": "Dinheiro do próprio Lelê (PIX do QR Code acumulado na Única/Tribanco e transferido para cá). Não é receita nova: conferir com as vendas PIX do caixa."
+      "padrao": "pagamento cartao de (credito|debito)|\\bpluxee\\b|\\balelo\\b|\\bsodexo\\b|\\bticket\\b",
+      "status": "recebimento de cartão",
+      "sem_titulo": true,
+      "agrupar_por_dia": true,
+      "rotulo": "depósito de cartão/vale",
+      "sugestao": "Depósito de vendas no cartão ou vale (Triângulo, Cielo, Pluxee...): conferir com o relatório da adquirente."
     },
     {
-      "padrao": "^pagamento cartao de (credito|debito)",
-      "agrupar": true,
-      "nome": "de cartão (maquininha)",
-      "status": "vendas no cartão",
-      "sugestao": "Vendas no cartão caindo na conta: conferir com o relatório da maquininha (Triângulo/Cielo) do dia."
+      "padrao": "\\bunica\\b",
+      "status": "recebimento de cartão",
+      "sem_titulo": true,
+      "agrupar_por_dia": true,
+      "rotulo": "depósito da Única (cartão)",
+      "sugestao": "Depósito das vendas no cartão (Única): conferir com o relatório da adquirente."
     },
     {
-      "padrao": "cielo|alelo|ticket|vr beneficios|sodexo|pluxee|up brasil|unica banco triangulo",
-      "agrupar": true,
-      "nome": "de cartão/vale (operadoras)",
-      "status": "vendas no cartão",
-      "sugestao": "Repasse de operadora de cartão/vale-alimentação: conferir com o relatório da operadora."
-    },
-    {
-      "padrao": "milagre factoring|factoring|fomento",
-      "sugestao": "Boleto de factoring: no Avanço o título está no nome do fornecedor original. Achar pelo valor e vencimento."
+      "padrao": "tribanco|\\b634\\b",
+      "status": "transferência entre contas",
+      "sem_titulo": true,
+      "sugestao": "Transferência entre as contas Tribanco e Santander: não lançar como pagamento/recebimento."
     },
     {
       "padrao": "be honest|fb mercados|bhonest",
       "janela_dias": 45,
-      "sugestao": "Recebimento da Be Honest sem grupo de vendas no Avanço com essa soma. Ela paga as vendas de alguns dias seguidos: conferir no Financeiro do app quais NFs o PIX paga. Se as vendas mais novas não estiverem na exportação do Avanço, exportar até hoje e rodar de novo.",
+      "sugestao": "Recebimento da Be Honest sem NF em aberto com esse valor: conferir no Financeiro do app quais NFs o PIX paga.",
       "depois_da_baixa": "Registrar também o pagamento no Financeiro do app (Registrar pagamento)."
     },
     {
@@ -81,30 +110,9 @@
       "sugestao": "Fornecedor que costuma mandar bonificação: conferir se a nota é de bonificação (sem pagamento)."
     },
     {
-      "padrao": "tarifa|cesta de servicos|manutencao conta|iof|juros",
+      "padrao": "\\b(tarifa|cesta de servicos|manutencao conta|iof|juros)\\b",
       "status": "falta lançar",
       "sugestao": "Tarifa/encargo do banco: lançar como despesa bancária."
-    },
-    {
-      "padrao": "tributo|darf|sef mg|receita federal|simples nacional|gnre|icms",
-      "status": "imposto",
-      "sugestao": "Imposto/guia paga: conferir se a guia está lançada no Avanço e dar baixa (ou lançar)."
-    },
-    {
-      "padrao": "algar|vivo|claro|oi s ?a|tim s ?a|cemig|dmae|saneamento|conta de (telefone|luz|agua|energia|gas)",
-      "status": "conta de consumo",
-      "sugestao": "Conta de consumo (telefone, luz, água): lançar a despesa no Avanço se ainda não estiver."
-    },
-    {
-      "padrao": "fat ?cartao|fatura cartao|deb(ito)? aut",
-      "status": "falta lançar",
-      "sugestao": "Débito automático da fatura do cartão da empresa: lançar a despesa."
-    },
-    {
-      "padrao": "^pix recebido|^ted recebida",
-      "status": "identificar",
-      "sugestao": "Recebimento só com CPF/CNPJ: ver no app do banco quem pagou (cliente? Be Honest?). Se for empresa que se repete, pôr a raiz do CNPJ em regras.json > documentos.",
-      "generica": true
     }
   ],
   "colunas": {
@@ -184,35 +192,25 @@
       ]
     }
   },
-  "documentos_leia": "Raiz do CNPJ (8 primeiros números) -> nome, para PIX/TED que chegam só com o número. Só empresas; CPF de pessoa nunca entra aqui (o repositório é público).",
-  "documentos": {
-    "01027058": "CIELO (maquininha)",
-    "04740876": "ALELO (vale)",
-    "47866934": "TICKET (vale)",
-    "02535864": "VR BENEFICIOS (vale)",
-    "69034668": "PLUXEE (vale)",
-    "54368893": "BE HONEST UBERLANDIA (FB MERCADOS)",
-    "52685208": "LELE SUPERMERCADO (proprio CNPJ)",
-    "30798783": "PLUXEE (vale)",
-    "02959392": "UP BRASIL (vale)",
-    "17351180": "UNICA BANCO TRIANGULO (cartao)"
-  },
-  "juntar_vencidos_a_partir_de": 4,
-  "relatorio_avanco_leia": "Relatório do Avanço exportado em CSV (colunas Text4, Text3...). Cada título ocupa 5 linhas: a data da quitação fica na linha de baixo.",
-  "relatorio_avanco": {
-    "documento": "Text4",
-    "nome": "Text3",
-    "situacao": "Text51",
-    "conta": "Text15",
-    "forma": "Text16",
-    "emissao": "Text34",
-    "vencimento": "Text2",
-    "valor": "Text20",
-    "pagamento_linha_abaixo": {
-      "linhas": 1,
-      "coluna": "Text2"
+  "avanco_arquivo_dados": {
+    "_leia": "Relatório \"Contas a Pagar\" do Avanço salvo como Arquivo de Dados (colunas Text4, Text3...). Posições contadas a partir de 0 (0 = 1ª coluna). Se o Avanço deslocar tudo em uma coluna, o script acha sozinho.",
+    "coluna_valor": "Text46",
+    "linha1": {
+      "documento": 0,
+      "nome": 1,
+      "situacao": 2,
+      "conta": 3,
+      "categoria_cod": 4,
+      "categoria": 5,
+      "emissao": 6,
+      "vencimento": 7
+    },
+    "linha2": {
+      "competencia": 6,
+      "pagamento": 7
+    },
+    "linha3": {
+      "valor_pago": "valor"
     }
-  },
-  "diferenca_max_pct": 5,
-  "diferenca_max_reais": 10
+  }
 }

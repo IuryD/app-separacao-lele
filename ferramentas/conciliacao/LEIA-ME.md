@@ -6,7 +6,8 @@ O script **não lança nem dá baixa em nada**. Quem executa os itens aprovados 
 ## O que precisa toda sexta
 1. **Extrato do Santander** em **OFX** ou planilha (CSV/Excel), da semana.
 2. **Extrato do Tribanco** em OFX ou planilha.
-3. **Avanço**: exportar em Excel ou CSV as **contas a pagar** e as **contas a receber** com as pagas/recebidas da semana **e** as em aberto.
+3. **Avanço**: exportar as **contas a pagar** e as **contas a receber** com as pagas/recebidas da semana **e** as em aberto.
+   O jeito mais fácil: Gerenciador › Imprimir › relatório "Contas a Pagar" › Salvar › **"Arquivo de Dados"**. O script lê esse CSV direto (colunas Text4, Text3... com 5 linhas por título). O filtro de emissão do Avanço aceita no máximo 90 dias. Excel ou CSV com cabeçalho normal também funcionam.
 
 ## Como rodar
 ```
@@ -28,12 +29,10 @@ A planilha sai em CSV com ponto e vírgula. Ela abre no Google Sheets ou no Exce
 | **bonificação** | Fornecedor de bonificação com conta em aberto: nota de bonificação não tem pagamento. |
 | **em aberto vencido** | Venceu e não achei no extrato: foi pago por outro meio ou está atrasado. |
 | **pago sem extrato** | Está pago no Avanço nesta semana, mas não aparece no banco. |
-| **vendas do caixa** | Entradas do Tribanco (PIX/TEF do caixa) somadas por dia, para conferir com o fechamento. |
-| **identificar** | Entrou dinheiro só com CPF/CNPJ, sem nome: ver no app do banco quem pagou. |
-| **imposto** | Guia paga (SEF MG, DARF/Simples): conferir se está lançada no Avanço. |
-| **conta de consumo** | Telefone, luz, água: lançar a despesa se ainda não estiver. |
-| **vendas no cartão** | Maquininha (Triângulo/Cielo) e operadoras de vale (Alelo, Ticket, VR, Sodexo) somadas por dia, para conferir com o relatório de cada uma. |
-| **interno** | Aplicação e resgate automático da Contamax: dinheiro da própria loja, não se lança. |
+| **vendas do caixa** | Entradas de PIX/TEF do caixa (Tribanco e Santander) somadas por dia, para conferir com o fechamento. |
+| **recebimento de cartão** | Depósitos da Única somados por dia. |
+| **transferência entre contas** | Transferência entre Tribanco e Santander: não lançar. |
+| **aplicação automática** | Aplicação ou resgate Contamax: não lançar. |
 | **ok** | Banco e Avanço batem. |
 
 A coluna **Confiança** (alta, média ou baixa) diz o quanto o casamento é seguro.
@@ -41,7 +40,21 @@ A coluna **Confiança** (alta, média ou baixa) diz o quanto o casamento é segu
 ## Ajustes sem mexer no código: `regras.json`
 - **pistas**: nomes que o script reconhece (Be Honest, CEASA, Alisson, Supergasbras, bonificações, tarifas) e a sugestão de cada um.
 - **janelas**: quantos dias de diferença aceitar entre o banco e a data do Avanço.
-- **documentos**: raiz do CNPJ (8 primeiros números) de empresas que pagam só com o número no extrato, para o script mostrar o nome. Nunca colocar CPF de pessoa aqui, porque o repositório é público.
+- **cobradores**: quem cobra boleto de outros (factoring, fundo, Armazéns Martins, SEF MG). Casa pelo valor e pela data mesmo com nome diferente. Com `"conferir": true` (boleto em nome de pessoa física), sai como "conferir" com confiança média.
+- **contas_avanco_sem_extrato**: contas do Avanço sem extrato (Conta tesouraria = dinheiro), fora de "pago sem extrato".
+- **aberto_emitido_desde**: contas a pagar em aberto emitidas antes dessa data não aparecem em "em aberto vencido".
+- **avanco_arquivo_dados**: posição de cada campo no Arquivo de Dados do Avanço.
+
+### `regras.local.json` (fica só no computador, nunca vai para o GitHub)
+O que é só da loja fica neste arquivo, ao lado do `regras.json`. Listas e blocos dele se somam aos do `regras.json`.
+```json
+{
+  "documentos": {"11222333000144": "NOME DA EMPRESA"},
+  "cobradores": [{"padrao": "nome da pessoa", "conferir": true}]
+}
+```
+- **documentos**: o extrato do Santander traz muitas entradas só com o CNPJ/CPF ("Ted Recebida 11222333000144"). O nome é acrescentado à descrição antes do casamento, e aí valem as pistas e os nomes do Avanço.
+- **cobradores** com `"conferir": true`: boletos em nome de pessoa física. Saem como "conferir" com confiança média.
 - **colunas**: os nomes das colunas das planilhas. Se o Avanço exportar uma coluna com outro nome, acrescente o nome aqui.
 
 Toda vez que roda, o script mostra **quais colunas do Avanço ele usou**. Confira na primeira vez.
