@@ -14,7 +14,7 @@
   ],
   "_categorias_avanco_sem_extrato": "Categorias do Avanço que não aparecem no extrato (taxa descontada direto do repasse): títulos pagos delas não viram \"pago sem extrato\".",
   "cartoes": {
-    "_leia": "Conferência dos cartões da Única (rodar com --cartoes e o relatório do Avanço \"Conciliação de Vendas em Cartões e Tickets\"). Para cada bandeira: \"extrato\" = como o depósito aparece no extrato, \"avanco\" = o Tipo gerencial no relatório, \"taxas\" = taxas combinadas em % (à vista e parcelado). Taxas cobradas em dez/2026; o e-mail da Única de 30/09 fala em crédito 2,89%.",
+    "_leia": "Conferência dos cartões da Única (rodar com --cartoes e o relatório do Avanço \"Conciliação de Vendas em Cartões e Tickets\"). Para cada bandeira: \"extrato\" = como o depósito aparece no extrato, \"avanco\" = o Tipo gerencial no relatório, \"taxas\" = taxas combinadas em % (à vista e parcelado). Taxas cobradas em dez/2026; o e-mail da Única de 30/09 fala em crédito 2,89%. O Avanço exporta uma modalidade por vez: exportar crédito, débito e a modalidade do voucher (Visa BENEF) e passar um --cartoes para cada arquivo.",
     "bandeiras": [
       {
         "nome": "Master débito",
@@ -81,6 +81,23 @@
     ],
     "sem_bandeira": "^venda cartao de (debito|credito)$",
     "_sem_bandeira": "Tipo gerencial antigo, sem bandeira e com taxa 0%: aparece como \"conferir\".",
+    "tolerancia_centavos": 0.05,
+    "_tolerancia_centavos": "Diferença de até tantos reais entre o depósito e as vendas (arredondamento da Única): sai como \"conferir\", nunca como \"falta baixar\".",
+    "taxa_categoria": "taxa de maquininha",
+    "taxa_pessoa": "unica|triangulo|tripag|maquininha",
+    "_taxa_categoria": "Até 08/12/2026 as vendas sem bandeira foram baixadas pelo bruto e a diferença do depósito foi lançada no contas a pagar nesta categoria, com a data do depósito. O script lê esses títulos do --pagar (pessoa que bate com taxa_pessoa; sem pessoa, o nome é a categoria).",
+    "arquivo_dados": {
+      "documento": 0,
+      "tipo": 2,
+      "emissao": 3,
+      "pagamento": 4,
+      "vencimento": 5,
+      "bruto": 7,
+      "liquido": 9,
+      "pct": 10,
+      "taxa": 12
+    },
+    "_arquivo_dados": "Posição das colunas (contando do 0) no CSV do Avanço web (Op › Gerenciador Financeiro › impressora › Salvar › Arquivo de Dados › Csv), cabeçalho Text6, TextResumoDescricao, Text7...",
     "tolerancia_taxa_pct": 0.01,
     "atraso_dias": 1,
     "_atraso_dias": "Dias de tolerância depois do vencimento antes de a venda virar \"cartão atrasado\" (o crédito da Única cai em D+2, o Avanço vence em D+1).",
