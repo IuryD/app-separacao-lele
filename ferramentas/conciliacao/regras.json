@@ -84,7 +84,7 @@
       "sugestao": "Imposto/guia paga: conferir se a guia está lançada no Avanço e dar baixa (ou lançar)."
     },
     {
-      "padrao": "algar|telefone|cemig|energia eletrica|dmae|agua|conta de",
+      "padrao": "algar|vivo|claro|oi s ?a|tim s ?a|cemig|dmae|saneamento|conta de (telefone|luz|agua|energia|gas)",
       "status": "conta de consumo",
       "sugestao": "Conta de consumo (telefone, luz, água): lançar a despesa no Avanço se ainda não estiver."
     },
