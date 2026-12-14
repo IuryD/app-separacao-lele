@@ -4,7 +4,7 @@
    <script src="financeiro.js"></script>
 
    - Cada pedido LIBERADO vira um título a receber (loja, data, valor já com
-     desconto) com vencimento = data da liberação + prazo (padrão 20 dias).
+     desconto) com vencimento = data da liberação + prazo (padrão 30 dias).
    - O gerente pode corrigir o valor (ex.: valor da NF-e), o nº da NF e o vencimento,
      e lançar títulos à mão (venda que não passou pelo app).
    - "Registrar pagamento": valor e data do PIX e quais títulos ele paga.
@@ -33,7 +33,7 @@
   const somaDias = (iso, n) => { const [a, m, d] = iso.split('-').map(Number); return isoLocal(new Date(a, m - 1, d + n)); };
   const diasAte = iso => { const [a, m, d] = iso.split('-').map(Number); const h = new Date(); return Math.round((new Date(a, m - 1, d) - new Date(h.getFullYear(), h.getMonth(), h.getDate())) / 864e5); };
   const dataBR = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(2, 4) : '';
-  const prazo = () => { const n = parseInt(S.cfg && S.cfg.prazoFin); return n > 0 ? n : 20; };   // prazo da Be Honest: 20 dias (NFs 246 a 273)
+  const prazo = () => { const n = parseInt(S.cfg && S.cfg.prazoFin); return n > 0 ? n : 30; };   // prazo da Be Honest: 30 dias (confirmado em 14/12/2026; antes eram 20)
   const quem = () => (S.auth && S.auth.currentUser && S.auth.currentUser.email) || 'gerente';
 
   /* ---------- Dados ---------- */
