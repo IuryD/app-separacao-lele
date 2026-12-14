@@ -460,7 +460,8 @@ def conciliar(movs, tits, regras):
         if id(t) in usados_t:
             continue
         r = regra_do_nome(t['nome'], regras)
-        if not t['pago'] and t['tipo'] == 'pagar' and desde and t['emissao'] and t['emissao'] < desde:
+        emitido = t['emissao'] or t['venc']             # sem emissão, o vencimento (sempre depois dela) serve
+        if not t['pago'] and t['tipo'] == 'pagar' and desde and emitido and emitido < desde:
             continue                                # em aberto antigo: fora da conferência desta semana
         if r.get('bonificacao') and not t['pago']:
             linhas.append(linha(t['venc'], '', sinal(t), '', desc_tit([t]), 'bonificação', 'Nota de bonificação não tem pagamento: tirar do contas a pagar.', 'média'))
