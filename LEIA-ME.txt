@@ -1,5 +1,9 @@
 APP DE SEPARAÇÃO DE PEDIDOS – PASSO A PASSO
 
+v53 (14/12/2026, projeto Manutenção, cache separacao-v53) — sw.js restaurado
+- Na v49 o arquivo sw.js foi salvo vazio sem querer. Sem ele o app não abre com internet fraca e o "Compartilhar > Separação" do WhatsApp não importa a pick list.
+- Voltou o sw.js da v48 (mesmo código), com o cache novo separacao-v53 e o notas.js na lista de arquivos guardados para usar sem internet.
+
 v52 (11/12/2026, projeto Recebimento) — notas recebidas zeram no fim do dia
 - Aba "Chegaram hoje": todo mundo vê só as notas recebidas no dia; na virada do dia a lista fica vazia.
 - Gerente tem a aba "Últimos 15 dias" com o histórico (mais velhas que 15 dias saem sozinhas). A aba "Sem boleto" continua mostrando a nota até o boleto chegar.
