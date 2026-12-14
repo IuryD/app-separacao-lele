@@ -222,6 +222,9 @@ def ler_extrato_tabela(caminho, regras):
 
 # ------------------------------------------------------------------ Avanço
 
+def cancelado(sit):
+    return bool(re.search(r'cancel|estorn|exclu', chave(sit or '')))
+
 def titulo(tipo, nome, valor, valor_pago, venc, emissao, pago_em, sit, doc, conta, n, caminho):
     """Monta o título. Pago = tem data de pagamento, ou Valor Pago >= Valor (mesmo com situação "Em aberto"),
     ou a situação diz pago/quitado."""
@@ -258,7 +261,7 @@ def ler_avanco_dados(linhas, tipo, regras, caminho):
     # linha 1 de um título: tem pessoa e as datas de emissão e vencimento no lugar certo
     def eh_l1(lin, desloc):
         g = lambda k: cel(lin, p1[k] + desloc) if k in p1 else None
-        return bool(data(g('emissao')) and data(g('vencimento')) and str(g('nome') or g('categoria') or '').strip()
+        return bool(data(g('emissao')) and data(g('vencimento')) and (str(g('nome') or '').strip() or str(g('categoria') or '').strip())
                     and num(cel(lin, 'valor')) is not None)
     desloc = max((0, -1, 1), key=lambda d: sum(eh_l1(l, d) for l in corpo))   # se o Avanço mudar a coluna em 1, ainda acha
     tits, i = [], 0
@@ -272,7 +275,7 @@ def ler_avanco_dados(linhas, tipo, regras, caminho):
         pag = data(cel(l2, p2['pagamento'] + desloc)) if 'pagamento' in p2 and not eh_l1(l2, desloc) else None
         vpago = num(cel(l3, 'valor')) if l3 and not eh_l1(l3, desloc) and p3.get('valor_pago') == 'valor' else None
         nome = str(g1('nome') or '').strip()
-        if not re.match(r'total', chave(nome)):
+        if not re.match(r'total', chave(nome)) and not cancelado(g1('situacao')):
             t = titulo(tipo, nome, num(cel(lin, 'valor')), vpago, data(g1('vencimento')), data(g1('emissao')), pag,
                        g1('situacao'), g1('documento'), g1('conta'), h + i + 2, caminho)
             sem_pessoa(t, g1('categoria'))
@@ -294,7 +297,7 @@ def ler_avanco(caminho, tipo, regras):
     for n, lin in enumerate(linhas[i + 1:], start=i + 2):
         g = lambda c: lin[idx[c]] if c in idx and idx[c] < len(lin) else None
         nome = str(g('nome') or '').strip()
-        if not (nome or g('categoria')) or not (num(g('valor')) or num(g('valor_pago'))) or re.match(r'total', chave(nome)):
+        if not (nome or g('categoria')) or not (num(g('valor')) or num(g('valor_pago'))) or re.match(r'total', chave(nome)) or cancelado(g('situacao')):
             continue
         t = titulo(tipo, nome, num(g('valor')), num(g('valor_pago')), data(g('vencimento')), data(g('emissao')), data(g('pagamento')),
                    g('situacao'), g('documento'), g('conta'), n, caminho)
@@ -304,14 +307,18 @@ def ler_avanco(caminho, tipo, regras):
 
 def sem_pessoa(t, categoria):
     """Título sem pessoa (ex.: DARF do Simples Nacional): usa a categoria como nome e casa só por valor e data."""
-    if not t['nome']:
-        t['nome'] = str(categoria or 'sem pessoa').strip()
+    t['categoria'] = str(categoria or '').strip()
+    if not t['nome'] or not palavras(t['nome']) and not re.search(r'[a-z]', chave(t['nome'])):
+        t['nome'] = t['categoria'] if re.search(r'[a-z]', chave(t['categoria'])) else 'sem pessoa nem categoria'
         t['sem_pessoa'] = True
 
 def fora_do_banco(t, regras):
-    """Título pago por uma conta que não tem extrato (ex.: Conta tesouraria = dinheiro)."""
-    pads = regras.get('contas_avanco_sem_extrato', [])
-    return bool(t.get('conta_avanco')) and any(re.search(p, chave(t['conta_avanco'])) for p in pads)
+    """Título que não passa pelo extrato: pago por uma conta sem extrato (Conta tesouraria = dinheiro)
+    ou de uma categoria descontada direto no repasse (Taxa de Maquininha)."""
+    contas = regras.get('contas_avanco_sem_extrato', [])
+    cats = regras.get('categorias_avanco_sem_extrato', [])
+    return (bool(t.get('conta_avanco')) and any(re.search(p, chave(t['conta_avanco'])) for p in contas)
+            or bool(t.get('categoria')) and any(re.search(p, chave(t['categoria'])) for p in cats))
 
 # ------------------------------------------------------------------ casamento
 
@@ -335,8 +342,12 @@ def janela(t, regras):
 def candidatos(mov, tits, regras):
     """Pares possíveis mov x título (mesmo valor), com nota de 0 a 100."""
     saida = mov['valor'] < 0
-    if regra_do_nome(mov['desc'], regras).get('sem_titulo'):
-        return                                  # aplicação/resgate automático, vendas, transferências: não casa com título
+    rm = regra_do_nome(mov['desc'], regras)
+    if rm.get('sem_titulo'):
+        if rm.get('casa_sem_pessoa'):           # ex.: aplicação Contamax que alguém lançou no Avanço sem pessoa
+            tits = [t for t in tits if t.get('sem_pessoa')]
+        else:
+            return                              # vendas, cartão, transferências: não casa com título
     cob = cobrador(mov['desc'], regras)
     for t in tits:
         if (t['tipo'] == 'pagar') != saida or abs(abs(mov['valor']) - t['valor']) > 0.009:

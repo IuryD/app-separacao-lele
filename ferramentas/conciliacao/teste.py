@@ -67,7 +67,10 @@ esperado2 = {
     'Simples Nacional': ['ok'],                                  # DARF sem pessoa: categoria como nome
     'FACTORING ALFA': ['ok'],                                    # cobrador: vale valor e data
     'MARIA TESTE': ['conferir'],                                 # pessoa física: conferir com confiança média
-    'Contamax': ['aplicação automática', 'aplicação automática'],
+    'Contamax': ['aplicação automática'],                        # resgate: movimento automático do banco
+    'APLICACAO CONTAMAX': ['ok'],                                # aplicação lançada no Avanço sem pessoa: casa
+    'Taxa de Maquininha': [],                                    # taxa descontada no repasse: não vira "pago sem extrato"
+    'FORNECEDOR CANCELADO': [],                                  # cancelado no Avanço: fora da conciliação
     'Única': ['recebimento de cartão'], 'TRIBANCO': ['transferência entre contas'], 'entrada do caixa': ['vendas do caixa'],
     'PADARIA KAPPA': [],                                         # Conta tesouraria: não vira "pago sem extrato"
     'FORNECEDOR ANTIGO': [],                                     # em aberto emitido antes de 01/12

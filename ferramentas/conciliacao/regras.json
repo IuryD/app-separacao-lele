@@ -9,6 +9,10 @@
     "tesouraria"
   ],
   "_contas_avanco_sem_extrato": "Contas do Avanço que não têm extrato (Conta tesouraria = dinheiro): títulos pagos por elas não viram \"pago sem extrato\" nem casam com o banco.",
+  "categorias_avanco_sem_extrato": [
+    "taxa de maquininha"
+  ],
+  "_categorias_avanco_sem_extrato": "Categorias do Avanço que não aparecem no extrato (taxa descontada direto do repasse): títulos pagos delas não viram \"pago sem extrato\".",
   "cobradores": [
     {
       "padrao": "factoring|fomento mercantil|securitizadora"
@@ -54,7 +58,9 @@
       "sem_titulo": true,
       "agrupar_por_dia": true,
       "rotulo": "aplicação/resgate Contamax",
-      "sugestao": "Aplicação ou resgate automático do banco (Contamax): não é pagamento nem recebimento, não lançar."
+      "sugestao": "Aplicação ou resgate automático do banco (Contamax): não é pagamento nem recebimento, não lançar.",
+      "casa_sem_pessoa": true,
+      "_casa_sem_pessoa": "Se a aplicação foi lançada no Avanço (título sem pessoa, mesmo valor), casa com ela."
     },
     {
       "padrao": "pagamento cartao de (credito|debito)|\\bpluxee\\b|\\balelo\\b|\\bsodexo\\b|\\bticket\\b",
