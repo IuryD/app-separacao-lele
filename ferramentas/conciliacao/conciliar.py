@@ -86,7 +86,7 @@ def dbr(d):
 VAZIAS = set('''ltda me epp eireli sa s a cia comercio comercial distribuidora distribuicao industria ind de da do das dos e
  pix ted doc tef transf transferencia enviado enviada recebido recebida pagamento pgto pag boleto titulo cobranca liquidacao
  deb debito cred credito conta corrente cc tarifa banco santander tribanco supermercado supermercados
- nf nfe nota fiscal sao paulo mg br'''.split())
+ nf nfe nota fiscal sao paulo mg br outros outro bancos em canais internet com serv servicos distr dist'''.split())
 
 def palavras(s):
     return {p for p in chave(s).split() if len(p) >= 2 and p not in VAZIAS and not p.isdigit()}
@@ -225,6 +225,8 @@ def ler_avanco_relatorio(linhas, caminho, tipo, regras):
         abaixo = lambda d: linhas[i + d['linhas']] if d and i + d['linhas'] < len(linhas) else []
         pago_em = data(cel(abaixo(pg), cab.index(pg['coluna']))) if pg and pg.get('coluna') in cab else None
         sit = chave(g('situacao'))
+        if re.search(r'cancel|estorn|exclu', sit):
+            continue
         pago = bool(re.search(r'quit|pag|baix|receb|liquid', sit)) and not re.search(r'aberto|pendente|parcial', sit)
         tits.append({'tipo': tipo, 'nome': nome, 'valor': round(abs(valor), 2), 'venc': data(g('vencimento')), 'emissao': data(g('emissao')),
                      'pago_em': pago_em if pago else None, 'pago': pago, 'doc': g('documento'), 'forma': g('forma'), 'conta': g('conta'),
@@ -312,7 +314,7 @@ def conciliar(movs, tits, regras):
         if i in usados_m:
             continue
         saida = m['valor'] < 0
-        doc = [t for t in tits if id(t) not in usados_t and (t['tipo'] == 'pagar') == saida and not t['pago'] and parecido(m['desc'], t['nome']) >= 0.5]
+        doc = [t for t in tits if id(t) not in usados_t and (t['tipo'] == 'pagar') == saida and pode_somar(t, m, regras) and parecido(m['desc'], t['nome']) >= 0.5]
         doc.sort(key=lambda t: (t['emissao'] or t['venc'] or date.min, t['doc']))
         alvo, runs = round(abs(m['valor']) * 100), []
         cent = [round(t['valor'] * 100) for t in doc]
@@ -330,7 +332,7 @@ def conciliar(movs, tits, regras):
             usados_m.add(i); usados_t.update(id(t) for t in achou)
             lin = par(m, achou, 70, 1.0, regras)
             ini, fim = achou[0]['emissao'] or achou[0]['venc'], achou[-1]['emissao'] or achou[-1]['venc']
-            lin['avanco'] = f'{len(achou)} títulos de {achou[0]["nome"]}, vendas de {dbr(ini)} a {dbr(fim)} (docs ' + ', '.join(t['doc'] for t in achou) + ')'
+            lin['avanco'] = f'{len(achou)} títulos de {achou[0]["nome"]}, {"vendas" if achou[0]["tipo"] == "receber" else "notas"} de {dbr(ini)} a {dbr(fim)} (docs ' + ', '.join(t['doc'] for t in achou) + ')'
             if len(runs) > 1:
                 lin['acao'] += f' Atenção: há {len(runs)} grupos de vendas seguidas com essa soma; confirmar qual.'
                 lin['confianca'] = 'média'
@@ -342,7 +344,7 @@ def conciliar(movs, tits, regras):
         if i in usados_m:
             continue
         saida = m['valor'] < 0
-        livres = [t for t in tits if id(t) not in usados_t and (t['tipo'] == 'pagar') == saida and not t['pago']
+        livres = [t for t in tits if id(t) not in usados_t and (t['tipo'] == 'pagar') == saida and pode_somar(t, m, regras)
                   and parecido(m['desc'], t['nome']) >= 0.5 and t['valor'] < abs(m['valor']) + 0.01]
         livres = sorted(livres, key=lambda t: abs((m['data'] - (t['venc'] or t['emissao'] or m['data'])).days))[:14]
         achou = None
@@ -355,6 +357,37 @@ def conciliar(movs, tits, regras):
         if achou:
             usados_m.add(i); usados_t.update(id(t) for t in achou)
             linhas.append(par(m, list(achou), 60, 1.0, regras))
+
+    # 2c) mesmo fornecedor/cliente, data perto e valor QUASE igual: juros/multa/tarifa do boleto ou desconto
+    tol_pct, tol_min = regras.get('diferenca_max_pct', 5) / 100, regras.get('diferenca_max_reais', 10)
+    pares = []
+    for i, m in enumerate(movs):
+        if i in usados_m:
+            continue
+        saida = m['valor'] < 0
+        for t in tits:
+            if id(t) in usados_t or (t['tipo'] == 'pagar') != saida:
+                continue
+            dif = round(abs(m['valor']) - t['valor'], 2)
+            if abs(dif) < 0.01 or abs(dif) > max(tol_min, t['valor'] * tol_pct):
+                continue
+            sim = parecido(m['desc'], t['nome'])
+            ref = t['pago_em'] if t['pago'] else (t['venc'] or t['emissao'])
+            if sim < 0.5 or not ref or abs((m['data'] - ref).days) > (regras.get('janela_pago_dias', 5) if t['pago'] else janela(t, regras)):
+                continue
+            pares.append((abs(dif), -sim, i, t, dif))
+    for _, _, i, t, dif in sorted(pares, key=lambda x: (x[0], x[1])):
+        if i in usados_m or id(t) in usados_t:
+            continue
+        usados_m.add(i); usados_t.add(id(t))
+        m = movs[i]
+        if dif > 0:
+            oque = ('juros/multa ou tarifa do boleto' if t['tipo'] == 'pagar' else 'juros recebidos ou valor a mais') + f' de R$ {brl(dif)}'
+        else:
+            oque = ('desconto obtido' if t['tipo'] == 'pagar' else 'desconto concedido ou valor a menos') + f' de R$ {brl(-dif)}'
+        acao = (f'O banco mostra R$ {brl(abs(m["valor"]))} e o Avanço R$ {brl(t["valor"])}: lançar {oque}'
+                + ('.' if t['pago'] else f' e dar baixa com data {dbr(m["data"])}.'))
+        linhas.append(linha(m['data'], m['conta'], m['valor'], m['desc'], desc_tit([t]), 'diferença de valor', acao, 'média'))
 
     # 3) duplicados no Avanço: título pago sem movimento, igual a outro já casado (mesmo nome, dia e valor)
     casados = [t for t in tits if id(t) in usados_t]
@@ -400,7 +433,7 @@ def conciliar(movs, tits, regras):
         r = regra_do_nome(t['nome'], regras)
         if r.get('bonificacao') and not t['pago']:
             linhas.append(linha(t['venc'], '', sinal(t), '', desc_tit([t]), 'bonificação', 'Nota de bonificação não tem pagamento: tirar do contas a pagar.', 'média'))
-        elif t['pago'] and t['pago_em'] and de <= t['pago_em'] <= ate:
+        elif t['pago'] and t['pago_em'] and de <= t['pago_em'] <= ate and conta_com_extrato(t, regras):
             linhas.append(linha(t['pago_em'], '', sinal(t), '', desc_tit([t]), 'pago sem extrato',
                                 'Está pago no Avanço nesta semana, mas não aparece no extrato: conferir a conta (outro banco? dinheiro?) ou a data.', 'baixa'))
         elif not t['pago'] and t['venc'] and t['venc'] <= ate:
@@ -419,6 +452,23 @@ def conciliar(movs, tits, regras):
             linhas.append(linha(ts[0]['venc'], '', total, '', desc, 'em aberto vencido', acao + ' Se já foram pagos em semanas anteriores, dar baixa em todos.', 'baixa'))
     return linhas
 
+def conta_com_extrato(t, regras):
+    """O título foi pago/recebido por uma conta cujo extrato veio? (Conta tesouraria = dinheiro: não aparece no banco.)"""
+    c = chave(t.get('conta') or '')
+    if not c:
+        return True
+    for nome in regras.get('_contas_extrato', []):
+        cfg = regras.get('contas', {}).get(nome, {})
+        if any(chave(a) in c for a in cfg.get('apelidos', [nome])):
+            return True
+    return False
+
+def pode_somar(t, m, regras):
+    """Título que pode entrar numa soma: em aberto, ou já pago perto da data do movimento."""
+    if not t['pago']:
+        return True
+    return bool(t['pago_em']) and abs((m['data'] - t['pago_em']).days) <= regras.get('janela_pago_dias', 5)
+
 def sinal(t):
     return -t['valor'] if t['tipo'] == 'pagar' else t['valor']
 
@@ -436,7 +486,7 @@ def linha(d, conta, valor, desc_extrato, desc_avanco, status, acao, confianca):
     return {'data': d, 'conta': conta, 'valor': valor, 'extrato': desc_extrato, 'avanco': desc_avanco, 'status': status, 'acao': acao, 'confianca': confianca}
 
 def par(m, ts, nota, sim, regras):
-    todos_pagos = all(t['pago'] for t in ts)
+    todos_pagos = all(t['pago'] for t in ts)   # (soma de títulos já pagos no Avanço também é ok)
     conf = 'alta' if nota >= 70 or (len(ts) > 1) else 'média' if nota >= 45 else 'baixa'
     if todos_pagos:
         status, acao = 'ok', ''
@@ -454,7 +504,7 @@ def par(m, ts, nota, sim, regras):
 
 # ------------------------------------------------------------------ saída
 
-ORDEM = ['falta lançar', 'identificar', 'falta baixar', 'duplicado', 'conferir', 'bonificação', 'em aberto vencido', 'pago sem extrato',
+ORDEM = ['falta lançar', 'identificar', 'falta baixar', 'diferença de valor', 'duplicado', 'conferir', 'bonificação', 'em aberto vencido', 'pago sem extrato',
          'imposto', 'conta de consumo', 'vendas no cartão', 'vendas do caixa', 'interno', 'ok']
 
 def gravar(linhas, caminho):
@@ -479,6 +529,14 @@ def main():
     a = ap.parse_args()
 
     regras = json.load(open(a.regras, encoding='utf-8'))
+    local = os.path.join(os.path.dirname(os.path.abspath(a.regras)), 'regras.local.json')
+    if os.path.exists(local):   # ajustes só desta máquina (não vão para o GitHub): somam aos do regras.json
+        extra = json.load(open(local, encoding='utf-8'))
+        regras.setdefault('documentos', {}).update({re.sub(r'\D', '', k)[:8]: v for k, v in extra.get('documentos', {}).items()})
+        regras['pistas'] = extra.get('pistas', []) + regras.get('pistas', [])
+        for k, v in extra.items():
+            if k not in ('documentos', 'pistas'):
+                regras[k] = v
     de, ate = data(a.de), data(a.ate)
     if not de or not ate:
         sys.exit('Datas --de/--ate inválidas (use 2026-12-07 ou 07/12/2026).')
@@ -494,6 +552,7 @@ def main():
             if k: vistos.add(k)
             if m['data'] and de <= m['data'] <= ate:
                 movs.append(m)
+    regras['_contas_extrato'] = sorted({m['conta'] for m in movs})
     tits, colunas = [], {}
     for tipo, arqs in (('pagar', a.pagar), ('receber', a.receber)):
         for arq in arqs:

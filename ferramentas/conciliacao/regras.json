@@ -31,6 +31,13 @@
       "sugestao": "Aplicação/resgate automático da Contamax: dinheiro da própria loja, não lançar."
     },
     {
+      "padrao": "lele supermercado|a e r supermercado|proprio cnpj",
+      "agrupar": true,
+      "nome": "entre contas do Lelê",
+      "status": "interno",
+      "sugestao": "Dinheiro do próprio Lelê (PIX do QR Code acumulado na Única/Tribanco e transferido para cá). Não é receita nova: conferir com as vendas PIX do caixa."
+    },
+    {
       "padrao": "^pagamento cartao de (credito|debito)",
       "agrupar": true,
       "nome": "de cartão (maquininha)",
@@ -38,7 +45,7 @@
       "sugestao": "Vendas no cartão caindo na conta: conferir com o relatório da maquininha (Triângulo/Cielo) do dia."
     },
     {
-      "padrao": "cielo|alelo|ticket|vr beneficios|sodexo|pluxee",
+      "padrao": "cielo|alelo|ticket|vr beneficios|sodexo|pluxee|up brasil|unica banco triangulo",
       "agrupar": true,
       "nome": "de cartão/vale (operadoras)",
       "status": "vendas no cartão",
@@ -179,12 +186,16 @@
   },
   "documentos_leia": "Raiz do CNPJ (8 primeiros números) -> nome, para PIX/TED que chegam só com o número. Só empresas; CPF de pessoa nunca entra aqui (o repositório é público).",
   "documentos": {
-    "01027058": "CIELO",
-    "04740876": "ALELO",
-    "47866934": "TICKET",
-    "02535864": "VR BENEFICIOS",
-    "69034668": "SODEXO PLUXEE",
-    "54368893": "BE HONEST UBERLANDIA (FB MERCADOS)"
+    "01027058": "CIELO (maquininha)",
+    "04740876": "ALELO (vale)",
+    "47866934": "TICKET (vale)",
+    "02535864": "VR BENEFICIOS (vale)",
+    "69034668": "PLUXEE (vale)",
+    "54368893": "BE HONEST UBERLANDIA (FB MERCADOS)",
+    "52685208": "LELE SUPERMERCADO (proprio CNPJ)",
+    "30798783": "PLUXEE (vale)",
+    "02959392": "UP BRASIL (vale)",
+    "17351180": "UNICA BANCO TRIANGULO (cartao)"
   },
   "juntar_vencidos_a_partir_de": 4,
   "relatorio_avanco_leia": "Relatório do Avanço exportado em CSV (colunas Text4, Text3...). Cada título ocupa 5 linhas: a data da quitação fica na linha de baixo.",
@@ -201,5 +212,7 @@
       "linhas": 1,
       "coluna": "Text2"
     }
-  }
+  },
+  "diferenca_max_pct": 5,
+  "diferenca_max_reais": 10
 }

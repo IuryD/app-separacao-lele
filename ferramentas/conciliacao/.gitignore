@@ -7,3 +7,5 @@
 /*.xls
 /*.pdf
 /dados/
+/regras.local.json
+__pycache__/
