@@ -5,8 +5,11 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function logado()  { return request.auth != null; }
+    // Gerente = e-mail da lista E confirmado. Sem a confirmação, qualquer pessoa poderia criar uma conta
+    // com um e-mail da lista que ainda não esteja cadastrado e entrar como gerente.
     function gerente() {
-      return logado() && request.auth.token.email in ['iury707@gmail.com', 'alessandrosegismundo1990@gmail.com'];
+      return logado() && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '').lower() in ['iury707@gmail.com', 'alessandrosegismundo1990@gmail.com'];
     }
 
     // Pedidos: qualquer aparelho com o app lê e marca a separação.
@@ -77,6 +80,14 @@ service cloud.firestore {
     match /validade/{id} {
       allow read, create, update: if logado();
       allow delete: if gerente();
+    }
+
+    // PINs do recebimento do hortifruti e das notas (id = tipo_hash, ver pins.js).
+    // Qualquer aparelho confere UM PIN (get); só o gerente lista, cria ou apaga.
+    // Assim a lista de PINs não fica à vista (antes ficava em config/pinsHorti e config/pinsNotas).
+    match /pins/{id} {
+      allow get: if logado();
+      allow list, write: if gerente();
     }
 
     // Financeiro (contas a receber da Be Honest: títulos e pagamentos): só o gerente.

@@ -284,7 +284,10 @@ async function initStore(){
     if (!u){ try{ await S.auth.signInAnonymously(); }catch(e){ toast('Não consegui entrar no servidor: ' + e.message, 'err'); } return; }
     S.uid = u.uid;
     S.admin = !u.isAnonymous && (CFG.gerentes || []).map(x=>x.toLowerCase()).includes((u.email||'').toLowerCase());
-    $('#modeBadge').textContent = S.admin ? 'Gerente ✓' : 'Separador · entrar';
+    // A regra do Firebase só reconhece o gerente com o e-mail CONFIRMADO (sem isso, alguém de fora poderia criar uma conta com o e-mail do gerente).
+    S.emailOk = !!u.emailVerified;
+    $('#modeBadge').textContent = S.admin ? (S.emailOk ? 'Gerente ✓' : 'Gerente · confirmar e-mail') : 'Separador · entrar';
+    if (S.admin && !S.emailOk) toast('Confirme o seu e-mail de gerente: toque em "Gerente · confirmar e-mail" no topo.', 'warn');
     // Pedidos, liberações, de-para e fardos só são baixados quando a separação é usada (ou pelo gerente):
     // quem abre só Contagem, Validade, Perda ou Hortifruti não lê a tabela de-para inteira (economiza a cota do Firebase).
     S.sepOn = false;
@@ -331,6 +334,19 @@ const marcarDepara = () => S.db.collection('config').doc('deparaVer').set({em: n
 $('#modeBadge').onclick = () => {
   if (S.mode !== 'db'){ modal(`<b>Modo local</b><p class="mut">Os pedidos ficam salvos só neste aparelho. Para sincronizar entre celulares e liberar com senha de gerente, preencha o Firebase no arquivo config.js (veja o LEIA-ME).</p><div class="row" style="justify-content:flex-end"><button onclick="closeModal()">OK</button></div>`); return; }
   const u = S.auth.currentUser;
+  if (u && !u.isAnonymous && !u.emailVerified){
+    modal(`<b>Confirmar o e-mail do gerente</b><p class="mut">Conectado como ${esc(u.email)}. Por segurança, o banco só aceita o gerente com o e-mail confirmado.</p>
+      <p class="mut">1. Toque em "Enviar e-mail". 2. Abra o e-mail do Firebase e clique no link. 3. Volte aqui e toque em "Já confirmei".</p>
+      <div class="row" style="margin-top:12px;justify-content:flex-end;flex-wrap:wrap"><button id="vSair">Sair</button><button id="vEnv">Enviar e-mail</button><button class="pri" id="vOk">Já confirmei</button></div>`);
+    $('#vSair').onclick = async () => { closeModal(); await S.auth.signOut(); };
+    $('#vEnv').onclick = async () => { try{ await u.sendEmailVerification(); toast('E-mail enviado para ' + u.email + '. Veja também o spam.', 'ok'); }catch(e){ toast('Não enviei: ' + (e.code || e.message), 'err'); } };
+    $('#vOk').onclick = async () => {
+      try{ await u.reload(); }catch(e){}
+      if (!S.auth.currentUser.emailVerified){ toast('Ainda não aparece confirmado. Clique no link do e-mail e tente de novo.', 'err'); return; }
+      await S.auth.currentUser.getIdToken(true); closeModal(); toast('E-mail confirmado.', 'ok'); setTimeout(() => location.reload(), 800);
+    };
+    return;
+  }
   if (u && !u.isAnonymous){
     confirmar('Conectado como ' + u.email + '. Sair do modo gerente?', 'Sair', async () => { await S.auth.signOut(); });
     return;
@@ -1217,6 +1233,7 @@ render();
 initStore();
 checarCompartilhado();
 </script>
+<script src="pins.js"></script>
 <script src="baixas.js"></script>
 <script src="contagem.js"></script>
 <script src="validade.js"></script>
