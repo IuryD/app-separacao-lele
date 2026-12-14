@@ -1,7 +1,7 @@
 // Service worker: deixa o app abrir mesmo com internet fraca no estoque.
 // Sempre tenta a versão nova primeiro; se não tiver internet, usa a cópia salva.
-const CACHE = 'separacao-v57';
-const ARQUIVOS = ['./', './index.html', './config.js', './pins.js', './baixas.js', './contagem.js', './validade.js', './financeiro.js?v=56', './notas.js', './logo-lele.png', './logo-lele-branca.png', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = 'separacao-v58';
+const ARQUIVOS = ['./', './index.html', './config.js', './pins.js', './baixas.js', './contagem.js', './validade.js', './financeiro.js?v=57', './notas.js', './logo-lele.png', './logo-lele-branca.png', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));

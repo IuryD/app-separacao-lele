@@ -1,5 +1,8 @@
 APP DE SEPARAÇÃO DE PEDIDOS – PASSO A PASSO
 
+v58 (14/12/2026, cache separacao-v58) — prazo da Be Honest
+- Prazo padrão do Financeiro passa de 20 para 30 dias (o que vale é o configurado em "mudar prazo"; o padrão só entra se não houver configuração). Títulos que já existem não mudam.
+
 v55 (14/12/2026, projeto Manutenção, cache separacao-v55) — App Check
 - O app liga o App Check do Firebase com a chave do reCAPTCHA (config.js > appCheck). Serve para o Firebase só aceitar pedidos vindos do site do app, e não de scripts de fora.
 - Tipo configurado: "enterprise". Se a chave foi criada em google.com/recaptcha/admin (v3), trocar para tipo: "v3".
