@@ -13,6 +13,79 @@
     "taxa de maquininha"
   ],
   "_categorias_avanco_sem_extrato": "Categorias do Avanço que não aparecem no extrato (taxa descontada direto do repasse): títulos pagos delas não viram \"pago sem extrato\".",
+  "cartoes": {
+    "_leia": "Conferência dos cartões da Única (rodar com --cartoes e o relatório do Avanço \"Conciliação de Vendas em Cartões e Tickets\"). Para cada bandeira: \"extrato\" = como o depósito aparece no extrato, \"avanco\" = o Tipo gerencial no relatório, \"taxas\" = taxas combinadas em % (à vista e parcelado). Taxas cobradas em dez/2026; o e-mail da Única de 30/09 fala em crédito 2,89%.",
+    "bandeiras": [
+      {
+        "nome": "Master débito",
+        "extrato": "triangulo maestro",
+        "avanco": "master debito",
+        "taxas": [
+          0.85
+        ]
+      },
+      {
+        "nome": "Visa débito",
+        "extrato": "triangulo visa electr",
+        "avanco": "visa debito",
+        "taxas": [
+          0.85
+        ]
+      },
+      {
+        "nome": "Elo débito",
+        "extrato": "triangulo elo debito",
+        "avanco": "elo debito",
+        "taxas": [
+          1.05
+        ]
+      },
+      {
+        "nome": "Master crédito",
+        "extrato": "cartao de credito triangulo master$",
+        "avanco": "master credito",
+        "taxas": [
+          1.95,
+          3.0,
+          3.5
+        ]
+      },
+      {
+        "nome": "Visa crédito",
+        "extrato": "cartao de credito triangulo visa$",
+        "avanco": "visa credito",
+        "taxas": [
+          1.95,
+          3.0,
+          3.5
+        ]
+      },
+      {
+        "nome": "Elo crédito",
+        "extrato": "cartao de credito triangulo elo$",
+        "avanco": "elo credito",
+        "taxas": [
+          1.99,
+          3.0,
+          3.5
+        ]
+      },
+      {
+        "nome": "Visa voucher",
+        "extrato": "triangulo visa benef",
+        "avanco": "visa (voucher|benef|refeic|aliment)",
+        "taxas": [
+          1.95
+        ]
+      }
+    ],
+    "sem_bandeira": "^venda cartao de (debito|credito)$",
+    "_sem_bandeira": "Tipo gerencial antigo, sem bandeira e com taxa 0%: aparece como \"conferir\".",
+    "tolerancia_taxa_pct": 0.01,
+    "atraso_dias": 1,
+    "_atraso_dias": "Dias de tolerância depois do vencimento antes de a venda virar \"cartão atrasado\" (o crédito da Única cai em D+2, o Avanço vence em D+1).",
+    "dias_antes_do_relatorio": 3
+  },
   "cobradores": [
     {
       "padrao": "factoring|fomento mercantil|securitizadora"
