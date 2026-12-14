@@ -1,0 +1,8 @@
+Text6,TextResumoDescricao,Text7,Text16,Text21,Text20,TextResumoVendaBruta,Text12,TextResumoVendaLiquida,Text13,Text14,TextResumoValorTaxa,Text15
+,Venda Cartao de Debito,,,,,"R$ 100,00",,"R$ 100,00",,,"R$ 0,00",
+,Venda Master Debito,,,,,"R$ 81,11",,"R$ 80,42",,,"R$ 0,69",
+0090000100000000000001001,,Venda Cartao de Debito,05/12/2026,08/12/2026,08/12/2026,,"R$ 100,00",,"R$ 100,00","0,00%",,"R$ 0,00"
+0090000200000000000002001,,Venda Master Debito,07/12/2026,08/12/2026,08/12/2026,,"R$ 50,00",,"R$ 49,58","0,85%",,"R$ 0,42"
+0090000300000000000003001,,Venda Master Debito,12/12/2026,,14/12/2026,,"R$ 10,09",,"R$ 10,00","0,85%",,"R$ 0,09"
+0090000400000000000004001,,Venda Master Debito,13/12/2026,,14/12/2026,,"R$ 12,10",,"R$ 12,00","0,85%",,"R$ 0,10"
+0090000500000000000005001,,Venda Master Debito,13/12/2026,,14/12/2026,,"R$ 8,07",,"R$ 8,00","0,85%",,"R$ 0,07"

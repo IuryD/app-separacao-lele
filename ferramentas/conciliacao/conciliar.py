@@ -323,28 +323,48 @@ def fora_do_banco(t, regras):
 # ------------------------------------------------------------------ cartões (Única)
 
 def ler_cartoes(caminho, regras):
-    """Relatório do Avanço "Conciliação de Vendas em Cartões e Tickets" (Gerenciador › Imprimir), venda a venda:
-    Documento; Tipo gerencial; Data emissao; Data pagamento (baixa); Data vencimento; Valor bruto; Valor liquido; % taxa; Valor taxa."""
+    """Relatório do Avanço "Conciliação de Vendas em Cartões e Tickets", venda a venda.
+    Lê os dois jeitos de salvar:
+    - Avanço web (Gerenciador Financeiro › impressora › Salvar › Arquivo de Dados › Csv): cabeçalho Text6, TextResumoDescricao,
+      Text7..., valores com "R$" e linhas de resumo por tipo no começo. As posições ficam em regras.json > cartoes > arquivo_dados.
+    - CSV com cabeçalho normal: Documento; Tipo gerencial; Data emissao; Data pagamento (baixa); Data vencimento; Valor bruto; ...
+    O Avanço exporta uma modalidade por vez (crédito, débito...): passe um --cartoes por arquivo (as repetidas contam uma vez)."""
     linhas = ler_tabela(caminho)
-    cols = {'documento': r'^documento', 'tipo': r'tipo gerencial|^tipo', 'emissao': r'emissao', 'pagamento': r'pagamento|baixa',
-            'vencimento': r'vencimento', 'bruto': r'bruto', 'liquido': r'liquido', 'pct': r'^% ?taxa|percentual', 'taxa': r'^valor taxa'}
-    i, idx, _ = achar_colunas(linhas, cols, ['tipo', 'liquido', 'vencimento'], caminho)
     cfg = regras.get('cartoes', {})
+    cab = next((i for i, lin in enumerate(linhas[:30]) if sum(1 for c in lin if re.fullmatch(r'text\d+', chave(c))) >= 3), None)
+    if cab is not None:
+        pos = cfg.get('arquivo_dados', {})
+        brutos = [{k: lin[j] if isinstance(j, int) and j < len(lin) else None for k, j in pos.items()} for lin in linhas[cab + 1:]]
+    else:
+        cols = {'documento': r'^documento', 'tipo': r'tipo gerencial|^tipo', 'emissao': r'emissao', 'pagamento': r'pagamento|baixa',
+                'vencimento': r'vencimento', 'bruto': r'bruto', 'liquido': r'liquido', 'pct': r'^% ?taxa|percentual', 'taxa': r'^valor taxa'}
+        i, idx, _ = achar_colunas(linhas, cols, ['tipo', 'liquido', 'vencimento'], caminho)
+        brutos = [{c: lin[j] if j < len(lin) else None for c, j in idx.items()} for lin in linhas[i + 1:]]
     vendas = []
-    for lin in linhas[i + 1:]:
-        g = lambda c: lin[idx[c]] if c in idx and idx[c] < len(lin) else None
-        tipo = str(g('tipo') or '').strip()
-        liq = num(g('liquido'))
-        if not tipo or liq is None:
-            continue
+    for g in brutos:
+        tipo, doc = str(g.get('tipo') or '').strip(), str(g.get('documento') or '').strip()
+        liq, emissao, venc = num(g.get('liquido')), data(g.get('emissao')), data(g.get('vencimento'))
+        if not tipo or not doc or liq is None or not (emissao or venc):
+            continue                                    # linhas de resumo e de total
         b = next((x for x in cfg.get('bandeiras', []) if re.search(x['avanco'], chave(tipo))), None)
-        bruto = num(g('bruto')) or liq
-        vendas.append({'doc': str(g('documento') or '').strip(), 'tipo': tipo, 'bandeira': b['nome'] if b else None,
-                       'emissao': data(g('emissao')), 'pago_em': data(g('pagamento')), 'venc': data(g('vencimento')),
-                       'bruto': round(bruto, 2), 'liq': round(liq, 2), 'pct': num(str(g('pct') or '').replace('%', '')) or 0.0,
-                       'taxa': round(num(g('taxa')) or bruto - liq, 2)})
+        bruto = num(g.get('bruto')) or liq
+        vendas.append({'doc': doc, 'tipo': tipo, 'bandeira': b['nome'] if b else None,
+                       'sem_bandeira': not b and bool(re.search(cfg.get('sem_bandeira', r'$^'), chave(tipo))),
+                       'emissao': emissao, 'pago_em': data(g.get('pagamento')), 'venc': venc,
+                       'bruto': round(bruto, 2), 'liq': round(liq, 2), 'pct': num(g.get('pct')) or 0.0,
+                       'taxa': round(num(g.get('taxa')) if num(g.get('taxa')) is not None else bruto - liq, 2)})
     if not vendas:
         sys.exit(f'{caminho}: não achei nenhuma venda no relatório de cartões.')
+    return vendas
+
+def juntar_cartoes(arquivos, regras):
+    """Lê todos os --cartoes (crédito, débito, voucher...) e tira as vendas repetidas entre eles."""
+    vistas, vendas = set(), []
+    for arq in arquivos:
+        for v in ler_cartoes(arq, regras):
+            k = (v['doc'], chave(v['tipo']), v['emissao'], v['bruto'], v['liq'])
+            if k not in vistas:
+                vistas.add(k); vendas.append(v)
     return vendas
 
 def qtd(n, palavra):
@@ -353,69 +373,175 @@ def qtd(n, palavra):
 def periodo(a, b):
     return f' em {dbr(a)}' if a == b else f' de {dbr(a)} a {dbr(b)}'
 
-def conferir_cartoes(movs, usados_m, vendas, regras, linhas):
-    """Depósito da Única no banco x vendas no cartão do Avanço, por dia e por bandeira:
-    o depósito tem que ser igual à soma do líquido das vendas baixadas naquele dia (a baixa é feita com a data do depósito)."""
+def soma_liq(vs):
+    return round(sum(v['liq'] for v in vs), 2)
+
+def grupos_por_emissao(pool, max_dias=7):
+    """Grupos de vendas por dia de emissão: cada dia sozinho e dias seguidos (a Única paga um depósito por dia de venda,
+    e na segunda junta sexta a domingo). Por último, tudo junto."""
+    dias = sorted({v['emissao'] for v in pool if v['emissao']})
+    por = {d: [v for v in pool if v['emissao'] == d] for d in dias}
+    for i in range(len(dias)):
+        junto = []
+        for j in range(i, min(i + max_dias, len(dias))):
+            if j > i and (dias[j] - dias[j - 1]).days > 1:
+                break
+            junto = junto + por[dias[j]]
+            yield junto
+    if pool:
+        yield list(pool)
+
+def achar_grupo(valor, pool, tol):
+    """O grupo de vendas (por dia de emissão) cujo líquido fica mais perto do valor, se a diferença for até tol."""
+    melhor = None
+    for g in grupos_por_emissao(pool):
+        dif = abs(round(valor - soma_liq(g), 2))
+        if dif <= tol + 1e-9 and (melhor is None or dif < melhor[0]):
+            melhor = (dif, g)
+    return melhor[1] if melhor else None
+
+def desc_vendas(vs, nome, baixadas=None):
+    em = sorted({v['emissao'] for v in vs if v['emissao']})
+    txt = qtd(len(vs), 'venda') + f' {nome}'
+    if baixadas:
+        txt += f' baixada' + ('s' if len(vs) > 1 else '') + f' em {dbr(baixadas)}'
+    else:
+        txt += ' em aberto'
+    if em:
+        txt += f' (vendas' + periodo(em[0], em[-1]) + ')'
+    return txt + f' · bruto R$ {brl(sum(v["bruto"] for v in vs))} · taxa R$ {brl(sum(v["taxa"] for v in vs))} · líquido R$ {brl(soma_liq(vs))}'
+
+def conferir_cartoes(movs, usados_m, vendas, tits, regras, linhas):
+    """Depósitos da Única no banco x vendas no cartão do Avanço.
+    A) Dias em que há venda sem bandeira baixada (até 08/12/2026): o Avanço baixou essas vendas pelo bruto e a diferença foi
+       lançada como Taxa de Maquininha. Confere o dia inteiro: depósitos de todas as bandeiras x (bruto sem bandeira +
+       líquido com bandeira - Taxa de Maquininha do dia).
+    B) Depois, por bandeira, depósito por depósito: vendas baixadas com a data do depósito e, se não fechar, vendas em aberto,
+       agrupadas por dia de emissão (um dia ou dias seguidos). Primeiro exato; depois com a tolerância de centavos do
+       arredondamento da Única (só "conferir", nunca "falta baixar").
+    C) O que sobrar: soma do dia, como antes (dia trocado, vendas de antes do relatório, baixado a mais...)."""
     cfg = regras.get('cartoes', {})
     bands = cfg.get('bandeiras', [])
     de, ate = regras['_de'], regras['_ate']
-    tol = cfg.get('tolerancia_taxa_pct', 0.01)
+    tol_taxa = cfg.get('tolerancia_taxa_pct', 0.01)
+    tol = cfg.get('tolerancia_centavos', 0.05)
     inicio = min((v['emissao'] for v in vendas if v['emissao']), default=de)
     r2 = lambda x: round(x + 0, 2)
-    soma = lambda vs: r2(sum(v['liq'] for v in vs))
+    usadas = set()
+    livre = lambda v: id(v) not in usadas
+
+    deps = []                                           # (movimento, bandeira)
+    for i, m in enumerate(movs):
+        if i in usados_m or m['valor'] <= 0:
+            continue
+        b = next((b for b in bands if re.search(b['extrato'], chave(m['desc']))), None)
+        if b:
+            deps.append((m, b)); usados_m.add(i)
+
+    # A) dias com venda sem bandeira baixada
+    taxa_cat, taxa_pes = cfg.get('taxa_categoria', 'taxa de maquininha'), cfg.get('taxa_pessoa', '')
+    dias_sem = sorted({v['pago_em'] for v in vendas if v['sem_bandeira'] and v['pago_em'] and de <= v['pago_em'] <= ate})
+    for d in dias_sem:
+        ds = [m for m, _ in deps if m['data'] == d]
+        sem = [v for v in vendas if v['sem_bandeira'] and v['pago_em'] == d]
+        com = [v for v in vendas if v['bandeira'] and v['pago_em'] == d]
+        tx = [t for t in tits if t['tipo'] == 'pagar' and (t['pago_em'] or t['venc']) == d
+              and re.search(taxa_cat, chave(t.get('categoria', '') + ' ' + t['nome']))
+              and (not taxa_pes or re.search(taxa_pes, chave(t['nome'])))]
+        usadas.update(id(v) for v in sem + com)
+        D = r2(sum(m['valor'] for m in ds))
+        Bs, Bc, T = r2(sum(v['bruto'] for v in sem)), soma_liq(com), r2(sum(t['valor'] for t in tx))
+        esperado = r2(Bs + Bc - T)
+        dif = r2(D - esperado)
+        av = (qtd(len(sem), 'venda') + f' sem bandeira pelo bruto R$ {brl(Bs)}' + (f' + {qtd(len(com), "venda")} com bandeira pelo líquido R$ {brl(Bc)}' if com else '')
+              + f' − Taxa de Maquininha R$ {brl(T)}' + (f' ({qtd(len(tx), "título")})' if tx else ' (nenhuma lançada)') + f' = R$ {brl(esperado)}')
+        ext = (qtd(len(ds), 'depósito') + ' da Única no dia (todas as bandeiras)') if ds else ''
+        if abs(dif) < 0.01:
+            st, acao, conf = 'ok', '', 'alta'
+        elif abs(dif) <= tol:
+            st, acao, conf = 'conferir', f'Diferença de R$ {brl(dif)}: arredondamento da Única. Nada a baixar.', 'média'
+        elif not tx and dif < 0:
+            st, acao, conf = 'diferença no cartão', (f'O Avanço espera R$ {brl(-dif)} a mais do que caiu e não há Taxa de Maquininha lançada para o dia: '
+                                                     f'provavelmente falta lançar a taxa das vendas sem bandeira (ou alguma venda foi baixada com a data errada).'), 'média'
+        else:
+            st, conf = 'diferença no cartão', 'média'
+            acao = (f'O banco mostra R$ {brl(D)} e o Avanço espera R$ {brl(esperado)} (diferença R$ {brl(dif)}): conferir as vendas baixadas '
+                    f'com data {dbr(d)} e a Taxa de Maquininha lançada para o dia.')
+        linhas.append(linha(d, ds[0]['conta'] if ds else '', D, ext, av, st, acao, conf))
+    deps = [(m, b) for m, b in deps if m['data'] not in dias_sem]
+
     for b in bands:
-        deps = {}
-        for i, m in enumerate(movs):
-            if i not in usados_m and m['valor'] > 0 and re.search(b['extrato'], chave(m['desc'])):
-                deps.setdefault(m['data'], []).append(m); usados_m.add(i)
         vb = [v for v in vendas if v['bandeira'] == b['nome']]
-        baix = {}
+        nome = b['nome']
+        fila = sorted((m for m, bb in deps if bb is b), key=lambda m: (m['data'], -m['valor']))
+        ext = lambda m: f'depósito {nome} ({m["desc"]})'
+
+        # B) depósito por depósito: exato, depois com tolerância
+        for passo in ('exato', 'tolerancia'):
+            t = 0.009 if passo == 'exato' else tol
+            sobra = []
+            for m in fila:
+                d = m['data']
+                baix = [v for v in vb if livre(v) and v['pago_em'] == d]
+                g = achar_grupo(m['valor'], baix, t)
+                aberta = False
+                if g is None:
+                    abertas = [v for v in vb if livre(v) and not v['pago_em'] and v['venc'] and v['venc'] <= d]
+                    g = achar_grupo(m['valor'], abertas, t); aberta = True
+                if g is None:
+                    sobra.append(m); continue
+                usadas.update(id(v) for v in g)
+                dif = r2(m['valor'] - soma_liq(g))
+                av = desc_vendas(g, nome, None if aberta else d)
+                if passo == 'exato' and not aberta:
+                    linhas.append(linha(d, m['conta'], m['valor'], ext(m), av, 'ok', '', 'alta'))
+                elif passo == 'exato':
+                    linhas.append(linha(d, m['conta'], m['valor'], ext(m), av, 'falta baixar',
+                                        f'Dar baixa nessa' + ('s ' if len(g) > 1 else ' ') + qtd(len(g), 'venda') + f' {nome} com data {dbr(d)}, conta {m["conta"]}, pelo valor líquido.', 'alta'))
+                elif not aberta:
+                    linhas.append(linha(d, m['conta'], m['valor'], ext(m), av, 'conferir',
+                                        f'Bate com as vendas baixadas, com diferença de R$ {brl(dif)}: arredondamento da Única. Nada a fazer.', 'média'))
+                else:
+                    linhas.append(linha(d, m['conta'], m['valor'], ext(m), av, 'conferir',
+                                        f'Fecha com essas vendas em aberto com diferença de R$ {brl(dif)} (arredondamento da Única): conferir antes de dar baixa '
+                                        f'com data {dbr(d)}; a diferença fica como taxa/arredondamento.', 'média'))
+            fila = sobra
+
+        # C) o que sobrou: soma do dia
+        por_dia = {}
+        for m in fila:
+            por_dia.setdefault(m['data'], []).append(m)
+        baix_dia = {}
         for v in vb:
-            if v['pago_em'] and de <= v['pago_em'] <= ate:
-                baix.setdefault(v['pago_em'], []).append(v)
-        dias = sorted(set(deps) | set(baix))
+            if livre(v) and v['pago_em'] and de <= v['pago_em'] <= ate and v['pago_em'] not in dias_sem:
+                baix_dia.setdefault(v['pago_em'], []).append(v)
         difs = {}
-        for d in dias:
-            ms, bs = deps.get(d, []), baix.get(d, [])
-            D, B = r2(sum(m['valor'] for m in ms)), soma(bs)
-            conta = ms[0]['conta'] if ms else ''
-            ext = (f'{len(ms)} depósitos' if len(ms) > 1 else 'depósito') + f' {b["nome"]} ({ms[0]["desc"]})' if ms else ''
-            av = qtd(len(bs), 'venda') + f' {b["nome"]} baixada' + ('s' if len(bs) > 1 else '') + f' em {dbr(d)} · bruto R$ {brl(sum(v["bruto"] for v in bs))} · taxa R$ {brl(sum(v["taxa"] for v in bs))}' if bs else ''
+        for d in sorted(set(por_dia) | set(baix_dia)):
+            ms, bs = por_dia.get(d, []), baix_dia.get(d, [])
+            D, B = r2(sum(m['valor'] for m in ms)), soma_liq(bs)
+            e = ((qtd(len(ms), 'depósito') + f' {nome} ({ms[0]["desc"]})') if ms else '')
+            av = desc_vendas(bs, nome, d) if bs else ''
+            usadas.update(id(v) for v in bs)
             if abs(D - B) < 0.01:
-                linhas.append(linha(d, conta, D, ext, av, 'ok', '', 'alta'))
+                linhas.append(linha(d, ms[0]['conta'] if ms else '', D, e, av, 'ok', '', 'alta'))
+            elif abs(D - B) <= tol and ms and bs:
+                linhas.append(linha(d, ms[0]['conta'], D, e, av, 'conferir', f'Soma do dia com diferença de R$ {brl(D - B)}: arredondamento da Única. Nada a fazer.', 'média'))
             else:
-                difs[d] = (D, B, conta, ext, av, bs)
+                difs[d] = (D, B, ms[0]['conta'] if ms else '', e, av)
         fecha = abs(sum(x[0] - x[1] for x in difs.values())) < 0.01 and len(difs) > 1
-        # dois dias com diferenças que se anulam (+3,95 num, -3,95 no outro): venda baixada com a data do outro depósito
         trocado = set()
         for d1 in difs:
             for d2 in difs:
                 if d1 < d2 and not {d1, d2} & trocado and abs((difs[d1][0] - difs[d1][1]) + (difs[d2][0] - difs[d2][1])) < 0.01:
                     trocado |= {d1, d2}
-        abertas = sorted((v for v in vb if not v['pago_em'] and v['venc']), key=lambda v: (v['venc'], v['doc']))
-        for d, (D, B, conta, ext, av, bs) in sorted(difs.items()):
+        for d, (D, B, conta, e, av) in sorted(difs.items()):
             dif = r2(D - B)
             if fecha or d in trocado:
-                linhas.append(linha(d, conta, D, ext, av, 'conferir',
-                                    f'O banco e o Avanço diferem R$ {brl(abs(dif))} neste dia, e outro dia da {b["nome"]} tem a diferença contrária: uma venda foi baixada com a data do outro depósito. Corrigir a data da baixa.', 'média'))
+                linhas.append(linha(d, conta, D, e, av, 'conferir',
+                                    f'O banco e o Avanço diferem R$ {brl(abs(dif))} neste dia, e outro dia da {nome} tem a diferença contrária: uma venda foi baixada com a data do outro depósito. Corrigir a data da baixa.', 'média'))
                 continue
-            if dif > 0:
-                # o depósito é maior que o baixado: procura as vendas em aberto que fecham a diferença (por dia de vencimento)
-                ate_d = [v for v in abertas if v['venc'] <= d and not v.get('_usada')]
-                grupos, acum = [], []
-                for vd in sorted({v['venc'] for v in ate_d}):
-                    do_dia = [v for v in ate_d if v['venc'] == vd]
-                    acum = acum + do_dia
-                    grupos += [do_dia, list(acum)]
-                achou = next((g for g in grupos if abs(soma(g) - dif) < 0.01), None)
-                if achou:
-                    for v in achou: v['_usada'] = True
-                    vs = sorted({v['venc'] for v in achou})
-                    linhas.append(linha(d, conta, D, ext, (av + ' + ' if av else '') + qtd(len(achou), 'venda') + f' {b["nome"]} em aberto (venc.' + periodo(vs[0], vs[-1]) + ')' + f' · R$ {brl(dif)}',
-                                        'falta baixar', f'Dar baixa nessa' + ('s ' if len(achou) > 1 else ' ') + qtd(len(achou), 'venda') + f' {b["nome"]} com data {dbr(d)}, conta {conta or "do depósito"}, pelo valor líquido.', 'alta'))
-                    continue
             if not D:
-                acao = f'Baixado no Avanço com data {dbr(d)}, mas não caiu depósito {b["nome"]} nesse dia: conferir a data da baixa ou o portal da Única.'
+                acao = f'Baixado no Avanço com data {dbr(d)}, mas não caiu depósito {nome} nesse dia: conferir a data da baixa ou o portal da Única.'
             elif dif > 0 and d <= inicio + timedelta(days=cfg.get('dias_antes_do_relatorio', 3)):
                 acao = (f'O banco mostra R$ {brl(D)} e o Avanço tem R$ {brl(B)} baixado. O depósito pode pagar vendas de antes de {dbr(inicio)}, '
                         f'que não estão no relatório: exportar o relatório de cartões começando uns dias antes.')
@@ -424,36 +550,38 @@ def conferir_cartoes(movs, usados_m, vendas, regras, linhas):
                         'alguma venda foi baixada neste depósito sem ter sido paga nele. Conferir no portal da Única.')
             else:
                 acao = f'O banco mostra R$ {brl(D)} e o Avanço tem R$ {brl(B)} baixado (diferença R$ {brl(dif)}) e nenhuma venda em aberto fecha a conta: conferir no portal da Única (Extrato de Pagamento).'
-            linhas.append(linha(d, conta, D, ext, av, 'diferença no cartão', acao, 'média'))
+            linhas.append(linha(d, conta, D, e, av, 'diferença no cartão', acao, 'média'))
 
         # vendas que já deviam ter caído e seguem em aberto
         limite = ate - timedelta(days=cfg.get('atraso_dias', 1) + 1)
-        atras = [v for v in abertas if v['venc'] <= limite and not v.get('_usada')]
+        atras = [v for v in vb if livre(v) and not v['pago_em'] and v['venc'] and v['venc'] <= limite]
         if atras:
             vs = [v['venc'] for v in atras]
-            linhas.append(linha(max(vs), '', soma(atras), '', qtd(len(atras), 'venda') + f' {b["nome"]} vencida' + ('s' if len(atras) > 1 else '') + periodo(min(vs), max(vs)) + f' sem baixa · líquido R$ {brl(soma(atras))}',
+            linhas.append(linha(max(vs), '', soma_liq(atras), '', qtd(len(atras), 'venda') + f' {nome} vencida' + ('s' if len(atras) > 1 else '')
+                                + periodo(min(vs), max(vs)) + f' sem baixa · líquido R$ {brl(soma_liq(atras))}',
                                 'cartão atrasado', 'Já deviam ter caído no banco: conferir no portal da Única se foram pagas (e dar baixa) ou se o pagamento ficou retido.', 'média'))
 
         # taxa acima do combinado
         taxas = sorted(b.get('taxas', []))
         if taxas:
-            caras = [v for v in vb if v['pct'] > tol and not any(abs(v['pct'] - t) <= tol for t in taxas) and v['pct'] > taxas[0] + tol]
+            caras = [v for v in vb if v['pct'] > tol_taxa and not any(abs(v['pct'] - x) <= tol_taxa for x in taxas) and v['pct'] > taxas[0] + tol_taxa]
             if caras:
-                a_mais = r2(sum(v['taxa'] - v['bruto'] * max([t for t in taxas if t <= v['pct']] or [taxas[0]]) / 100 for v in caras))
+                a_mais = r2(sum(v['taxa'] - v['bruto'] * max([x for x in taxas if x <= v['pct']] or [taxas[0]]) / 100 for v in caras))
                 pcts = sorted({v['pct'] for v in caras})
                 linhas.append(linha(max(v['emissao'] or ate for v in caras), '', -a_mais, '',
-                                    qtd(len(caras), 'venda') + f' {b["nome"]} com taxa de ' + ', '.join(f'{p:.2f}%'.replace('.', ',') for p in pcts),
-                                    'taxa de cartão', f'A taxa combinada é ' + ' / '.join(f'{t:.2f}%'.replace('.', ',') for t in taxas)
+                                    qtd(len(caras), 'venda') + f' {nome} com taxa de ' + ', '.join(f'{p:.2f}%'.replace('.', ',') for p in pcts),
+                                    'taxa de cartão', 'A taxa combinada é ' + ' / '.join(f'{x:.2f}%'.replace('.', ',') for x in taxas)
                                     + f': cobraram R$ {brl(a_mais)} a mais. Conferir com a Única (ou atualizar "cartoes" no regras.json se a taxa mudou).', 'média'))
 
-    # vendas sem bandeira (taxa 0): o Avanço espera receber o bruto e a baixa nunca fecha
-    sem = [v for v in vendas if not v['bandeira'] and re.search(cfg.get('sem_bandeira', r'$^'), chave(v['tipo']))
-           and v['emissao'] and v['emissao'] >= de]
+    # vendas sem bandeira ainda em aberto (taxa 0): o Avanço espera receber o bruto
+    sem = [v for v in vendas if v['sem_bandeira'] and not v['pago_em']]
     if sem:
-        linhas.append(linha(max(v['emissao'] for v in sem), '', soma(sem), '',
-                            qtd(len(sem), 'venda') + f' sem bandeira ("{sem[0]["tipo"]}", taxa 0%) · R$ {brl(soma(sem))}', 'conferir',
-                            'Venda no cartão gravada sem bandeira: o Avanço não desconta a taxa e a baixa não fecha com o depósito. '
-                            'Ver no PDV por que a bandeira não veio e, na baixa, usar o valor que caiu.', 'média'))
+        em = sorted(v['emissao'] for v in sem if v['emissao'])
+        linhas.append(linha(em[-1] if em else ate, '', round(sum(v['bruto'] for v in sem), 2), '',
+                            qtd(len(sem), 'venda') + f' sem bandeira em aberto ("{sem[0]["tipo"]}", taxa 0%)' + (periodo(em[0], em[-1]) if em else '')
+                            + f' · bruto R$ {brl(sum(v["bruto"] for v in sem))}', 'conferir',
+                            'Venda no cartão sem bandeira: o Avanço não desconta a taxa. Na baixa, usar o bruto e lançar a diferença do depósito '
+                            'como Taxa de Maquininha (como em 01 a 08/12).', 'média'))
 
 # ------------------------------------------------------------------ casamento
 
@@ -594,7 +722,7 @@ def conciliar(movs, tits, regras):
 
     # 3b) depósitos da Única x relatório de vendas no cartão do Avanço (se veio --cartoes)
     if regras.get('_vendas_cartao'):
-        conferir_cartoes(movs, usados_m, regras['_vendas_cartao'], regras, linhas)
+        conferir_cartoes(movs, usados_m, regras['_vendas_cartao'], tits, regras, linhas)
 
     # 4) movimentos do banco sem par no Avanço
     agrupar, agrupar_doc = {}, {}
@@ -727,7 +855,7 @@ def main():
     ap.add_argument('--de', required=True)
     ap.add_argument('--ate', required=True)
     ap.add_argument('--regras', default=os.path.join(AQUI, 'regras.json'))
-    ap.add_argument('--cartoes', action='append', default=[], help='relatório "Conciliação de Vendas em Cartões e Tickets" do Avanço')
+    ap.add_argument('--cartoes', action='append', default=[], help='relatório "Conciliação de Vendas em Cartões e Tickets" do Avanço (um por modalidade: crédito, débito, voucher)')
     ap.add_argument('--saida', default='conciliacao.csv')
     a = ap.parse_args()
 
@@ -769,7 +897,7 @@ def main():
             t, c = ler_avanco(arq, tipo, regras)
             tits += t; colunas[os.path.basename(arq)] = c
 
-    regras['_vendas_cartao'] = [v for arq in a.cartoes for v in ler_cartoes(arq, regras)]
+    regras['_vendas_cartao'] = juntar_cartoes(a.cartoes, regras)
     linhas = gravar(conciliar(movs, tits, regras), a.saida)
 
     cont = {}

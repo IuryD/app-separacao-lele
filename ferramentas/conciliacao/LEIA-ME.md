@@ -8,14 +8,16 @@ O script **não lança nem dá baixa em nada**. Quem executa os itens aprovados 
 2. **Extrato do Tribanco** em OFX ou planilha.
 3. **Avanço**: exportar as **contas a pagar** e as **contas a receber** com as pagas/recebidas da semana **e** as em aberto.
    O jeito mais fácil: Gerenciador › Imprimir › relatório "Contas a Pagar" › Salvar › **"Arquivo de Dados"**. O script lê esse CSV direto (colunas Text4, Text3... com 5 linhas por título). O filtro de emissão do Avanço aceita no máximo 90 dias. Excel ou CSV com cabeçalho normal também funcionam.
-4. **Cartões (opcional)**: Gerenciador › Imprimir › relatório **"Conciliação de Vendas em Cartões e Tickets"**, salvo em CSV, com emissão **começando 4 dias antes da segunda** (o depósito de segunda paga vendas de quinta a domingo). Vai no `--cartoes`.
+4. **Cartões (opcional)**: Avanço web › Op › Gerenciador Financeiro › impressora › relatório **"Conciliação de Vendas em Cartões e Tickets"** › Salvar › Arquivo de Dados › **Csv**, com emissão **começando 4 dias antes da segunda** (o depósito de segunda paga vendas de quinta a domingo).
+   O Avanço exporta **uma modalidade por vez**: exportar **crédito**, **débito** e a modalidade onde ficam as vendas **Visa voucher** (o depósito "TRIANGULO-VISA BENEF"; provavelmente Alimentação/Refeição — confirmar no Avanço), e passar um `--cartoes` para cada arquivo. Vendas repetidas entre os arquivos contam uma vez só.
+   O script lê esse CSV direto (cabeçalho Text6, TextResumoDescricao..., valores com R$, linhas de resumo no começo); o CSV com cabeçalho normal também serve.
 
 ## Como rodar
 ```
 python conciliar.py --de 2026-12-07 --ate 2026-12-11 \
     --extrato santander.ofx --extrato tribanco.xlsx \
     --pagar avanco_pagar.xlsx --receber avanco_receber.xlsx \
-    --cartoes vendas_cartoes.csv \
+    --cartoes cartoes_credito.csv --cartoes cartoes_debito.csv \
     --saida conciliacao.csv
 ```
 Precisa de Python 3. Para ler `.xlsx`, também do `openpyxl` (`pip install openpyxl`).
@@ -48,7 +50,9 @@ A coluna **Confiança** (alta, média ou baixa) diz o quanto o casamento é segu
 - **cobradores**: quem cobra boleto de outros (factoring, fundo, Armazéns Martins, SEF MG). Casa pelo valor e pela data mesmo com nome diferente. Com `"conferir": true` (boleto em nome de pessoa física), sai como "conferir" com confiança média.
 - **contas_avanco_sem_extrato**: contas do Avanço sem extrato (Conta tesouraria = dinheiro), fora de "pago sem extrato".
 - **aberto_emitido_desde**: contas a pagar em aberto emitidas antes dessa data não aparecem em "em aberto vencido".
-- **cartoes**: para cada bandeira da Única, como o depósito aparece no extrato, o Tipo gerencial no Avanço e as taxas combinadas. Com `--cartoes`, cada depósito tem que ser igual à soma do líquido das vendas baixadas com a data dele: aí sai "ok". Se o depósito fecha com vendas ainda em aberto, sai "falta baixar" com a lista. Diferença que se anula entre dois dias sai "conferir" (venda baixada com a data do outro depósito).
+- **cartoes › tolerancia_centavos**: diferença de arredondamento da Única aceita entre um depósito e as vendas (padrão R$ 0,05). Dentro dela sai "conferir", nunca "falta baixar".
+- **cartoes › taxa_categoria / taxa_pessoa**: de 01 a 08/12/2026 as vendas sem bandeira foram baixadas pelo bruto e a diferença lançada como Taxa de Maquininha (contas a pagar, data do depósito). Nos dias com venda sem bandeira baixada, o script confere o dia inteiro: depósitos da Única x (bruto sem bandeira + líquido com bandeira − Taxa de Maquininha do dia, lida do `--pagar`).
+- **cartoes**: para cada bandeira da Única, como o depósito aparece no extrato, o Tipo gerencial no Avanço e as taxas combinadas. Com `--cartoes`, **cada depósito** é comparado com as vendas da bandeira agrupadas por dia de emissão (um dia ou dias seguidos): primeiro as baixadas com a data dele ("ok"), depois as em aberto ("falta baixar", com a lista). Se nenhum grupo fechar, compara a soma do dia. Diferença que se anula entre dois dias sai "conferir" (venda baixada com a data do outro depósito).
 - **avanco_arquivo_dados**: posição de cada campo no Arquivo de Dados do Avanço.
 
 ### `regras.local.json` (fica só no computador, nunca vai para o GitHub)

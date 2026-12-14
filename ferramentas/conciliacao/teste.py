@@ -51,15 +51,31 @@ movs_c = [mv(9, 148.73, 'Pagamento Cartao De Debito TRIANGULO-MAESTRO'),     # =
           mv(10, 9.69, 'Pagamento Cartao De Debito TRIANGULO-ELO DEBITO'),   # 29,69 + 19,79 baixadas em 10/12, mas caiu 9,69...
           mv(11, 79.37, 'Pagamento Cartao De Debito TRIANGULO-ELO DEBITO')]  # ...e 39,58 + 39,79: a venda de 19,79... (dia trocado)
 movs_c[2]['valor'] = 29.69; movs_c[3]['valor'] = 59.37
-ls_c = []; c.conferir_cartoes(movs_c, set(), vendas, R, ls_c)
+ls_c = []; c.conferir_cartoes(movs_c, set(), vendas, [], R, ls_c)
 quer_c = {'Master débito': ['ok'], 'Visa crédito': ['falta baixar'], 'Elo débito': ['conferir', 'conferir']}
 for b, quer in quer_c.items():
     veio = [l['status'] for l in ls_c if b in l['extrato']]
     if veio != quer: erros.append(f'cartão {b}: esperado {quer}, veio {veio}')
 taxa = [l for l in ls_c if l['status'] == 'taxa de cartão']
 if len(taxa) != 1 or '2,50%' not in taxa[0]['avanco']: erros.append(f'taxa acima do combinado: esperado 1 linha com 2,50%, veio {[l["avanco"] for l in taxa]}')
-if not any(l['status'] == 'conferir' and 'sem bandeira' in l['avanco'] for l in ls_c): erros.append('venda sem bandeira não apareceu')
+if not any(l['status'] == 'conferir' and '1 venda sem bandeira em aberto' in l['avanco'] for l in ls_c): erros.append('venda sem bandeira em aberto não apareceu')
 if not any(l['status'] == 'cartão atrasado' and 'Master crédito' in l['avanco'] for l in ls_c): erros.append('venda de cartão atrasada não apareceu')
+
+# Arquivo de Dados do Avanço web (Text6, TextResumo..., "R$", linhas de resumo), crédito + débito com venda repetida
+R2 = dict(R, _de=date(2026, 12, 8), _ate=date(2026, 12, 14))
+vw = c.juntar_cartoes([ex('cartoes_web_debito.csv'), ex('cartoes_web_debito.csv')], R2)
+if len(vw) != 5 or {v['tipo'] for v in vw} != {'Venda Cartao de Debito', 'Venda Master Debito'}: erros.append(f'Avanço web: esperado 5 vendas sem repetir, veio {len(vw)}')
+mv2 = lambda dia, v, desc: {'conta': 'santander', 'data': date(2026, 12, dia), 'valor': v, 'desc': desc, 'id': ''}
+deps = [mv2(8, 149.58, 'Pagamento Cartao De Debito TRIANGULO-MAESTRO'),    # 100,00 sem bandeira (bruto) + 49,58 Master - 0,00 de taxa...
+        mv2(14, 10.00, 'Pagamento Cartao De Debito TRIANGULO-MAESTRO'),    # = vendas de 12/12 em aberto
+        mv2(14, 19.99, 'Pagamento Cartao De Debito TRIANGULO-MAESTRO')]    # = vendas de 13/12 (20,00) menos 1 centavo
+deps[0]['valor'] = 148.73                                                  # ...menos a Taxa de Maquininha de 0,85 lançada no dia
+taxa = [tt('pagar', 'Taxa de Maquininha', 0.85, 8, 8)]; taxa[0]['categoria'] = 'Taxa de Maquininha'
+lw = []; c.conferir_cartoes(deps, set(), vw, taxa, R2, lw)
+veio = [(l['data'].day, l['status']) for l in lw if l['extrato']]
+if veio != [(8, 'ok'), (14, 'falta baixar'), (14, 'conferir')]:
+    erros.append(f'depósito por depósito / dia sem bandeira: esperado [(8, ok), (14, falta baixar), (14, conferir)], veio {veio}')
+if any('sem bandeira em aberto' in l['avanco'] for l in lw): erros.append('venda sem bandeira já baixada não pode entrar no alerta')
 
 for nome, m, t, quer in casos:
     ls = c.conciliar(m, t, R)
