@@ -356,3 +356,5 @@ v45 (05/12/2026) — ovo avulso = 333
 
 v46 (05/12/2026)
 - Bipar o código 7898241710177 (OVO MÉDIO BRANCO do fornecedor) lança como 333 OVO BRANCO UN.
+
+v56 (14/12/2026) — Financeiro: correção. O app só cria título sozinho depois que as listas chegam do servidor (antes, com cache incompleto no aparelho, achava que o título não existia e gravava por cima: em 10/12 os títulos P_ perderam nº e valor da NF). E agora a criação automática nunca sobrescreve um título que já existe (transação).
