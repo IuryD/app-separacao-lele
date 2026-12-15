@@ -14,7 +14,7 @@
   ],
   "_categorias_avanco_sem_extrato": "Categorias do Avanço que não aparecem no extrato (taxa descontada direto do repasse): títulos pagos delas não viram \"pago sem extrato\".",
   "cartoes": {
-    "_leia": "Conferência dos cartões da Única (rodar com --cartoes e o relatório do Avanço \"Conciliação de Vendas em Cartões e Tickets\"). Para cada bandeira: \"extrato\" = como o depósito aparece no extrato, \"avanco\" = o Tipo gerencial no relatório, \"taxas\" = taxas combinadas em % (à vista e parcelado). Taxas cobradas em dez/2026; o e-mail da Única de 30/09 fala em crédito 2,89%. O Avanço exporta uma modalidade por vez: exportar crédito, débito e a modalidade do voucher (Visa BENEF) e passar um --cartoes para cada arquivo.",
+    "_leia": "Conferência dos cartões da Única (rodar com --cartoes e o relatório do Avanço \"Conciliação de Vendas em Cartões e Tickets\"). Para cada bandeira: \"extrato\" = como o depósito aparece no extrato, \"avanco\" = o Tipo gerencial no relatório, \"taxas\" = taxas combinadas em % (à vista e parcelado). Taxas cobradas em dez/2026; o e-mail da Única de 30/09 fala em crédito 2,89%. O jeito mais simples é passar no --cartoes o contas a receber salvo como Arquivo de Dados (já tem crédito, débito e a data da baixa). O relatório de cartões também serve, mas exporta uma modalidade por vez (crédito, débito...): um --cartoes por arquivo. Não misturar os dois.",
     "bandeiras": [
       {
         "nome": "Master débito",
@@ -81,6 +81,8 @@
     ],
     "sem_bandeira": "^venda cartao de (debito|credito)$",
     "_sem_bandeira": "Tipo gerencial antigo, sem bandeira e com taxa 0%: aparece como \"conferir\".",
+    "pessoa_fora": "cielo",
+    "_pessoa_fora": "No contas a receber, vendas no cartão de outra adquirente (pessoa Cielo SA) não entram na conferência dos depósitos da Única.",
     "tolerancia_centavos": 0.05,
     "_tolerancia_centavos": "Diferença de até tantos reais entre o depósito e as vendas (arredondamento da Única): sai como \"conferir\", nunca como \"falta baixar\".",
     "taxa_categoria": "taxa de maquininha",
