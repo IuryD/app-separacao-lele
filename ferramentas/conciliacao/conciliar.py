@@ -403,8 +403,16 @@ def juntar_cartoes(arquivos, regras):
         # o contas a receber já tem todas as vendas no cartão: usar os relatórios de cartões junto contaria tudo duas vezes
         print('Aviso: veio o contas a receber e o relatório de cartões; usei só o contas a receber nos cartões.')
         lidos = [(arq, vs) for arq, vs in lidos if vs and vs[0].get('do_receber')]
+    cfg = regras.get('cartoes', {})
+    taxa_min = {b['nome']: min(b['taxas']) for b in cfg.get('bandeiras', []) if b.get('taxas')}
     for arq, lista in lidos:
         for v in lista:
+            if cfg.get('estimar_taxa_sem_desconto') and v['bandeira'] in taxa_min and v['taxa'] == 0 and v['bruto'] > 0:
+                # gravada sem taxa (ex.: venda passada à mão para Voucher): estima o líquido com a taxa combinada
+                v['taxa'] = round(v['bruto'] * taxa_min[v['bandeira']] / 100 + 1e-9, 2)
+                v['liq'] = round(v['bruto'] - v['taxa'], 2)
+                v['pct'] = taxa_min[v['bandeira']]
+                v['estimada'] = True
             k = (v['doc'], chave(v['tipo']), v['emissao'], v['bruto'], v['liq'])
             if k not in vistas:
                 vistas.add(k); vendas.append(v)
@@ -542,6 +550,14 @@ def conferir_cartoes(movs, usados_m, vendas, tits, regras, linhas):
                 if aberta and ja:
                     g = [v for v in g if not v['pago_em']]
                 av = (desc_vendas(ja, nome, d) + ' + ' if aberta and ja else '') + desc_vendas(g, nome, None if aberta else d)
+                est = [v for v in g + ja if v.get('estimada')]
+                if est:
+                    av += f' · {qtd(len(est), "venda")} sem taxa no Avanço (taxa estimada em {est[0]["pct"]:.2f}%)'.replace('.', ',', 1)
+                    linhas.append(linha(d, m['conta'], m['valor'], ext(m), av, 'conferir',
+                                        ('Fecha com essas vendas usando a taxa combinada, mas no Avanço elas estão sem taxa: dar baixa ' if aberta else
+                                         'Bate usando a taxa combinada, mas no Avanço essas vendas estão sem taxa: conferir a baixa ')
+                                        + f'com data {dbr(d)} pelo valor que caiu (R$ {brl(m["valor"])}) e lançar a diferença como taxa.', 'média'))
+                    continue
                 if passo == 'exato' and not aberta:
                     linhas.append(linha(d, m['conta'], m['valor'], ext(m), av, 'ok', '', 'alta'))
                 elif passo == 'exato':
@@ -615,7 +631,7 @@ def conferir_cartoes(movs, usados_m, vendas, tits, regras, linhas):
         if taxas:
             # a Única arredonda a taxa de cada venda para o centavo: só é "cara" se passar de 1 centavo de todas as combinadas
             esperada = lambda v, x: round(v['bruto'] * x / 100 + 1e-9, 2)
-            caras = [v for v in vb if v['taxa'] > esperada(v, taxas[0]) + 0.01 and not any(abs(v['taxa'] - esperada(v, x)) <= 0.01 for x in taxas)]
+            caras = [v for v in vb if not v.get('estimada') and v['taxa'] > esperada(v, taxas[0]) + 0.01 and not any(abs(v['taxa'] - esperada(v, x)) <= 0.01 for x in taxas)]
             if caras:
                 a_mais = r2(sum(v['taxa'] - max([esperada(v, x) for x in taxas if esperada(v, x) <= v['taxa']] or [esperada(v, taxas[0])]) for v in caras))
                 pcts = sorted({v['pct'] for v in caras})

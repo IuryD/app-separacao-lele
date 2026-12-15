@@ -67,9 +67,14 @@ vw = c.juntar_cartoes([ex('cartoes_web_debito.csv'), ex('cartoes_web_debito.csv'
 if len(vw) != 5 or {v['tipo'] for v in vw} != {'Venda Cartao de Debito', 'Venda Master Debito'}: erros.append(f'Avanço web: esperado 5 vendas sem repetir, veio {len(vw)}')
 # Contas a receber do Avanço (Arquivo de Dados) como fonte dos cartões: só cartão, sem Cielo, sem cancelado, com a data da baixa
 vr = c.juntar_cartoes([ex('receber_cartoes.csv')], R2)
-quer_r = [('90002', 'Master débito', date(2026, 12, 8), 92.40, 91.61), ('90003', None, None, 36.98, 36.98)]
+quer_r = [('90002', 'Master débito', date(2026, 12, 8), 92.40, 91.61), ('90003', None, None, 36.98, 36.98),
+          ('90006', 'Visa voucher', None, 50.00, 49.02)]                  # 1.1.16 Voucher sem taxa: líquido estimado (1,95%); AGILI fica de fora
 if [(v['doc'], v['bandeira'], v['pago_em'], v['bruto'], v['liq']) for v in vr] != quer_r:
     erros.append(f'contas a receber como cartões: esperado {quer_r}, veio {[(v["doc"], v["bandeira"], v["pago_em"], v["bruto"], v["liq"]) for v in vr]}')
+lv = []; c.conferir_cartoes([{'conta': 'santander', 'data': date(2026, 12, 14), 'valor': 49.02, 'desc': 'Pagamento Cartao De Credito TRIANGULO-VISA BENEF', 'id': ''}],
+                            set(), vr, [], R2, lv)
+if [l['status'] for l in lv if 'BENEF' in l['extrato']] != ['conferir']:
+    erros.append(f'Visa voucher (1.1.16) sem taxa no Avanço: esperado conferir, veio {[l["status"] for l in lv if "BENEF" in l["extrato"]]}')
 mv2 = lambda dia, v, desc: {'conta': 'santander', 'data': date(2026, 12, dia), 'valor': v, 'desc': desc, 'id': ''}
 deps = [mv2(8, 149.58, 'Pagamento Cartao De Debito TRIANGULO-MAESTRO'),    # 100,00 sem bandeira (bruto) + 49,58 Master - 0,00 de taxa...
         mv2(14, 10.00, 'Pagamento Cartao De Debito TRIANGULO-MAESTRO'),    # = vendas de 12/12 em aberto
