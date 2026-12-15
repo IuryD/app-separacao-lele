@@ -332,6 +332,8 @@ def ler_cartoes(caminho, regras):
     linhas = ler_tabela(caminho)
     cfg = regras.get('cartoes', {})
     cab = next((i for i, lin in enumerate(linhas[:30]) if sum(1 for c in lin if re.fullmatch(r'text\d+', chave(c))) >= 3), None)
+    if cab is not None and {'text20', 'text46'} <= {chave(c) for c in linhas[cab]}:
+        return ler_cartoes_do_receber(linhas, cab, regras, caminho)
     if cab is not None:
         pos = cfg.get('arquivo_dados', {})
         brutos = [{k: lin[j] if isinstance(j, int) and j < len(lin) else None for k, j in pos.items()} for lin in linhas[cab + 1:]]
@@ -357,11 +359,52 @@ def ler_cartoes(caminho, regras):
         sys.exit(f'{caminho}: não achei nenhuma venda no relatório de cartões.')
     return vendas
 
+def ler_cartoes_do_receber(linhas, cab, regras, caminho):
+    """Contas a receber do Avanço salvo como Arquivo de Dados (Text4, Text3, Text51..., 5 linhas por título): cada venda no
+    cartão é um título. Linha 1: documento, pessoa, situação, conta, categoria, emissão, vencimento, bruto (Text20), líquido (Text46);
+    linha 2: data da baixa. Só entram as categorias de cartão (bandeiras e "sem bandeira" de regras.json > cartoes)."""
+    cfg = regras.get('cartoes', {})
+    p1 = regras.get('avanco_arquivo_dados', {}).get('linha1', {})
+    p2 = regras.get('avanco_arquivo_dados', {}).get('linha2', {})
+    h = [chave(c) for c in linhas[cab]]
+    ib, il = h.index('text20'), h.index('text46')
+    cel = lambda lin, j: lin[j] if j is not None and j < len(lin) else None
+    corpo, vendas = linhas[cab + 1:], []
+    for i, lin in enumerate(corpo):
+        doc = str(cel(lin, p1.get('documento', 0)) or '').strip()
+        emissao, venc = data(cel(lin, p1.get('emissao', 6))), data(cel(lin, p1.get('vencimento', 7)))
+        if not doc or not emissao or not venc or cancelado(cel(lin, p1.get('situacao', 2))):
+            continue
+        tipo = str(cel(lin, p1.get('categoria', 5)) or '').strip()
+        b = next((x for x in cfg.get('bandeiras', []) if re.search(x['avanco'], chave(tipo))), None)
+        sem = not b and bool(re.search(cfg.get('sem_bandeira', r'$^'), chave(tipo)))
+        if not b and not sem:
+            continue                                    # dinheiro, PIX, crediário...
+        if re.search(cfg.get('pessoa_fora', r'$^'), chave(cel(lin, p1.get('nome', 1)) or '')):
+            continue                                    # outra adquirente (Cielo): não entra nos depósitos da Única
+        bruto, liq = num(cel(lin, ib)), num(cel(lin, il))
+        if liq is None:
+            continue
+        bruto = bruto or liq
+        l2 = corpo[i + 1] if i + 1 < len(corpo) else []
+        pago = data(cel(l2, p2.get('pagamento', 7))) if l2 and not str(cel(l2, 0) or '').strip() else None
+        vendas.append({'doc': doc, 'tipo': tipo, 'bandeira': b['nome'] if b else None, 'sem_bandeira': sem,
+                       'emissao': emissao, 'pago_em': pago, 'venc': venc, 'bruto': round(bruto, 2), 'liq': round(liq, 2),
+                       'pct': round((bruto - liq) / bruto * 100, 2) if bruto else 0.0, 'taxa': round(bruto - liq, 2), 'do_receber': True})
+    if not vendas:
+        sys.exit(f'{caminho}: parece o contas a receber do Avanço, mas não achei vendas no cartão.')
+    return vendas
+
 def juntar_cartoes(arquivos, regras):
     """Lê todos os --cartoes (crédito, débito, voucher...) e tira as vendas repetidas entre eles."""
     vistas, vendas = set(), []
-    for arq in arquivos:
-        for v in ler_cartoes(arq, regras):
+    lidos = [(arq, ler_cartoes(arq, regras)) for arq in arquivos]
+    if any(vs and vs[0].get('do_receber') for _, vs in lidos) and not all(vs and vs[0].get('do_receber') for _, vs in lidos):
+        # o contas a receber já tem todas as vendas no cartão: usar os relatórios de cartões junto contaria tudo duas vezes
+        print('Aviso: veio o contas a receber e o relatório de cartões; usei só o contas a receber nos cartões.')
+        lidos = [(arq, vs) for arq, vs in lidos if vs and vs[0].get('do_receber')]
+    for arq, lista in lidos:
+        for v in lista:
             k = (v['doc'], chave(v['tipo']), v['emissao'], v['bruto'], v['liq'])
             if k not in vistas:
                 vistas.add(k); vendas.append(v)
@@ -564,9 +607,11 @@ def conferir_cartoes(movs, usados_m, vendas, tits, regras, linhas):
         # taxa acima do combinado
         taxas = sorted(b.get('taxas', []))
         if taxas:
-            caras = [v for v in vb if v['pct'] > tol_taxa and not any(abs(v['pct'] - x) <= tol_taxa for x in taxas) and v['pct'] > taxas[0] + tol_taxa]
+            # a Única arredonda a taxa de cada venda para o centavo: só é "cara" se passar de 1 centavo de todas as combinadas
+            esperada = lambda v, x: round(v['bruto'] * x / 100 + 1e-9, 2)
+            caras = [v for v in vb if v['taxa'] > esperada(v, taxas[0]) + 0.01 and not any(abs(v['taxa'] - esperada(v, x)) <= 0.01 for x in taxas)]
             if caras:
-                a_mais = r2(sum(v['taxa'] - v['bruto'] * max([x for x in taxas if x <= v['pct']] or [taxas[0]]) / 100 for v in caras))
+                a_mais = r2(sum(v['taxa'] - max([esperada(v, x) for x in taxas if esperada(v, x) <= v['taxa']] or [esperada(v, taxas[0])]) for v in caras))
                 pcts = sorted({v['pct'] for v in caras})
                 linhas.append(linha(max(v['emissao'] or ate for v in caras), '', -a_mais, '',
                                     qtd(len(caras), 'venda') + f' {nome} com taxa de ' + ', '.join(f'{p:.2f}%'.replace('.', ',') for p in pcts),

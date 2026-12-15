@@ -8,16 +8,16 @@ O script **não lança nem dá baixa em nada**. Quem executa os itens aprovados 
 2. **Extrato do Tribanco** em OFX ou planilha.
 3. **Avanço**: exportar as **contas a pagar** e as **contas a receber** com as pagas/recebidas da semana **e** as em aberto.
    O jeito mais fácil: Gerenciador › Imprimir › relatório "Contas a Pagar" › Salvar › **"Arquivo de Dados"**. O script lê esse CSV direto (colunas Text4, Text3... com 5 linhas por título). O filtro de emissão do Avanço aceita no máximo 90 dias. Excel ou CSV com cabeçalho normal também funcionam.
-4. **Cartões (opcional)**: Avanço web › Op › Gerenciador Financeiro › impressora › relatório **"Conciliação de Vendas em Cartões e Tickets"** › Salvar › Arquivo de Dados › **Csv**, com emissão **começando 4 dias antes da segunda** (o depósito de segunda paga vendas de quinta a domingo).
-   O Avanço exporta **uma modalidade por vez**: exportar **crédito**, **débito** e a modalidade onde ficam as vendas **Visa voucher** (o depósito "TRIANGULO-VISA BENEF"; provavelmente Alimentação/Refeição — confirmar no Avanço), e passar um `--cartoes` para cada arquivo. Vendas repetidas entre os arquivos contam uma vez só.
-   O script lê esse CSV direto (cabeçalho Text6, TextResumoDescricao..., valores com R$, linhas de resumo no começo); o CSV com cabeçalho normal também serve.
+4. **Cartões (opcional)**: o jeito mais simples é o **contas a receber** do Avanço salvo como **Arquivo de Dados** (o mesmo formato do contas a pagar), com emissão **começando 4 dias antes da segunda** (o depósito de segunda paga vendas de quinta a domingo). Ele já traz crédito e débito, o bruto, o líquido e a data da baixa de cada venda. Vai no `--cartoes`; o script usa só as categorias de cartão e deixa de fora as vendas da Cielo.
+   Também serve o relatório **"Conciliação de Vendas em Cartões e Tickets"** (Avanço web › Op › Gerenciador Financeiro › impressora › Salvar › Arquivo de Dados › Csv), mas ele exporta **uma modalidade por vez** (crédito, débito): um `--cartoes` por arquivo, e as vendas repetidas contam uma vez só. Não misturar os dois tipos de arquivo (o script usa só o contas a receber se vierem os dois).
+   Visa voucher (depósito "TRIANGULO-VISA BENEF"): no contas a receber de 25/11 a 15/12 não há venda Visa voucher (só "Voucher" da AGILI e "Venda Cartao - Alimentacao" sem pessoa), então esse depósito continua sem par.
 
 ## Como rodar
 ```
 python conciliar.py --de 2026-12-07 --ate 2026-12-11 \
     --extrato santander.ofx --extrato tribanco.xlsx \
     --pagar avanco_pagar.xlsx --receber avanco_receber.xlsx \
-    --cartoes cartoes_credito.csv --cartoes cartoes_debito.csv \
+    --cartoes avanco_receber_dados.csv \
     --saida conciliacao.csv
 ```
 Precisa de Python 3. Para ler `.xlsx`, também do `openpyxl` (`pip install openpyxl`).

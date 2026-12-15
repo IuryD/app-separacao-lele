@@ -65,6 +65,11 @@ if not any(l['status'] == 'cartão atrasado' and 'Master crédito' in l['avanco'
 R2 = dict(R, _de=date(2026, 12, 8), _ate=date(2026, 12, 14))
 vw = c.juntar_cartoes([ex('cartoes_web_debito.csv'), ex('cartoes_web_debito.csv')], R2)
 if len(vw) != 5 or {v['tipo'] for v in vw} != {'Venda Cartao de Debito', 'Venda Master Debito'}: erros.append(f'Avanço web: esperado 5 vendas sem repetir, veio {len(vw)}')
+# Contas a receber do Avanço (Arquivo de Dados) como fonte dos cartões: só cartão, sem Cielo, sem cancelado, com a data da baixa
+vr = c.juntar_cartoes([ex('receber_cartoes.csv')], R2)
+quer_r = [('90002', 'Master débito', date(2026, 12, 8), 92.40, 91.61), ('90003', None, None, 36.98, 36.98)]
+if [(v['doc'], v['bandeira'], v['pago_em'], v['bruto'], v['liq']) for v in vr] != quer_r:
+    erros.append(f'contas a receber como cartões: esperado {quer_r}, veio {[(v["doc"], v["bandeira"], v["pago_em"], v["bruto"], v["liq"]) for v in vr]}')
 mv2 = lambda dia, v, desc: {'conta': 'santander', 'data': date(2026, 12, dia), 'valor': v, 'desc': desc, 'id': ''}
 deps = [mv2(8, 149.58, 'Pagamento Cartao De Debito TRIANGULO-MAESTRO'),    # 100,00 sem bandeira (bruto) + 49,58 Master - 0,00 de taxa...
         mv2(14, 10.00, 'Pagamento Cartao De Debito TRIANGULO-MAESTRO'),    # = vendas de 12/12 em aberto
