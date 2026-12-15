@@ -73,16 +73,17 @@
       {
         "nome": "Visa voucher",
         "extrato": "triangulo visa benef",
-        "avanco": "visa (voucher|benef|refeic|aliment)",
+        "avanco": "^voucher$|visa (voucher|benef|refeic|aliment)",
         "taxas": [
           1.95
-        ]
+        ],
+        "_avanco": "No contas a receber, as vendas Visa voucher ficam na categoria 1.1.16 Voucher (pessoa UNICA ou sem pessoa; as da AGILI ficam de fora por pessoa_fora)."
       }
     ],
     "sem_bandeira": "^venda cartao de (debito|credito)$",
     "_sem_bandeira": "Tipo gerencial antigo, sem bandeira e com taxa 0%: aparece como \"conferir\".",
-    "pessoa_fora": "cielo",
-    "_pessoa_fora": "No contas a receber, vendas no cartão de outra adquirente (pessoa Cielo SA) não entram na conferência dos depósitos da Única.",
+    "pessoa_fora": "cielo|agili",
+    "_pessoa_fora": "No contas a receber, vendas no cartão de outra adquirente (Cielo SA, AGILI) não entram na conferência dos depósitos da Única.",
     "tolerancia_centavos": 0.05,
     "_tolerancia_centavos": "Diferença de até tantos reais entre o depósito e as vendas (arredondamento da Única): sai como \"conferir\", nunca como \"falta baixar\".",
     "taxa_categoria": "taxa de maquininha",
@@ -103,7 +104,9 @@
     "tolerancia_taxa_pct": 0.01,
     "atraso_dias": 1,
     "_atraso_dias": "Dias de tolerância depois do vencimento antes de a venda virar \"cartão atrasado\" (o crédito da Única cai em D+2, o Avanço vence em D+1).",
-    "dias_antes_do_relatorio": 3
+    "dias_antes_do_relatorio": 3,
+    "estimar_taxa_sem_desconto": true,
+    "_estimar_taxa_sem_desconto": "Venda de bandeira com taxa combinada mas gravada no Avanço sem taxa (líquido = bruto, ex.: vendas passadas à mão para 1.1.16 Voucher): o script estima o líquido com a menor taxa combinada. Se o depósito fechar só com essa estimativa, sai \"conferir\", nunca \"falta baixar\"."
   },
   "cobradores": [
     {
