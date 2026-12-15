@@ -528,14 +528,20 @@ def conferir_cartoes(movs, usados_m, vendas, tits, regras, linhas):
                 baix = [v for v in vb if livre(v) and v['pago_em'] == d]
                 g = achar_grupo(m['valor'], baix, t)
                 aberta = False
+                abertas = [v for v in vb if livre(v) and not v['pago_em'] and v['venc'] and v['venc'] <= d]
                 if g is None:
-                    abertas = [v for v in vb if livre(v) and not v['pago_em'] and v['venc'] and v['venc'] <= d]
                     g = achar_grupo(m['valor'], abertas, t); aberta = True
+                if g is None and baix and abertas:
+                    # parte das vendas do dia já foi baixada com a data do depósito e o resto ficou em aberto
+                    g = achar_grupo(m['valor'], baix + abertas, t)
                 if g is None:
                     sobra.append(m); continue
                 usadas.update(id(v) for v in g)
                 dif = r2(m['valor'] - soma_liq(g))
-                av = desc_vendas(g, nome, None if aberta else d)
+                ja = [v for v in g if v['pago_em']]
+                if aberta and ja:
+                    g = [v for v in g if not v['pago_em']]
+                av = (desc_vendas(ja, nome, d) + ' + ' if aberta and ja else '') + desc_vendas(g, nome, None if aberta else d)
                 if passo == 'exato' and not aberta:
                     linhas.append(linha(d, m['conta'], m['valor'], ext(m), av, 'ok', '', 'alta'))
                 elif passo == 'exato':
