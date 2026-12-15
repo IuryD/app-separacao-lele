@@ -78,6 +78,14 @@ deps[0]['valor'] = 148.73                                                  # ...
 taxa = [tt('pagar', 'Taxa de Maquininha', 0.85, 8, 8)]; taxa[0]['categoria'] = 'Taxa de Maquininha'
 lw = []; c.conferir_cartoes(deps, set(), vw, taxa, R2, lw)
 veio = [(l['data'].day, l['status']) for l in lw if l['extrato']]
+# depósito = vendas de um dia, uma já baixada com a data dele e o resto em aberto
+v_mix = [dict(v) for v in vw]
+for v in v_mix:
+    if v['doc'].endswith('4001'): v['pago_em'] = date(2026, 12, 14)
+lm = []; c.conferir_cartoes([mv2(14, 20.00, 'Pagamento Cartao De Debito TRIANGULO-MAESTRO')], set(), v_mix, [], R2, lm)
+lm = [l for l in lm if 'MAESTRO' in l['extrato']]
+if [l['status'] for l in lm] != ['falta baixar'] or '+ 1 venda Master débito em aberto' not in lm[0]['avanco']:
+    erros.append(f'depósito com parte baixada e parte em aberto: veio {[(l["status"], l["avanco"][:80]) for l in lm if l["extrato"]]}')
 if veio != [(8, 'ok'), (14, 'falta baixar'), (14, 'conferir')]:
     erros.append(f'depósito por depósito / dia sem bandeira: esperado [(8, ok), (14, falta baixar), (14, conferir)], veio {veio}')
 if any('sem bandeira em aberto' in l['avanco'] for l in lw): erros.append('venda sem bandeira já baixada não pode entrar no alerta')
