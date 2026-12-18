@@ -575,14 +575,13 @@
 
 
   /* ---------- Recebimento do hortifruti (pesagem na chegada, login por PIN) ---------- */
-  // pins: lista antiga (config/pinsHorti) · lista: o que o gerente vê (coleção "pins" + lista antiga), ver pins.js
-  const HZ = {sess: null, pins: [], lista: [], subG: null, mes: new Map(), subMes: null, subPins: null, prod: null, busca: '', pin: ''};
+  // lista: quem tem PIN (gerente vê; vem do servidor, ver pins.js) · sess: sessão do PIN aberta pelo servidor
+  const HZ = {sess: null, lista: [], subG: null, mes: new Map(), subMes: null, prod: null, busca: '', pin: ''};
   window.HZ = HZ;
-  try{ const ss = JSON.parse(localStorage.getItem('hz.sess') || 'null'); if (ss && Date.now() - ss.t < 12 * 3600e3) HZ.sess = ss; }catch(e){}
+  HZ.sess = PINS.lerSessao('hz.sess');   // sessão aberta pelo servidor (pinConferir), vale 12 h
   function assinarHorti(){
     if (!S.db) return;
-    if (!HZ.subPins){ HZ.subPins = true; HZ.subPins = S.db.collection('config').doc('pinsHorti').onSnapshot(d => { HZ.pins = (d.exists && d.data().lista) || []; if (HZ.subG) HZ.subG.juntar(); else if (S.view === 'horti') render(); }, () => {}); }
-    if (S.admin && !HZ.subG) HZ.subG = PINS.assinarGerente('horti', () => HZ.pins, l => { HZ.lista = l; if (S.view === 'horti') render(); });
+    if (S.admin && !HZ.subG) HZ.subG = PINS.assinarGerente('horti', l => { HZ.lista = l; if (S.view === 'horti') render(); });
     if (!S.admin && HZ.subG){ HZ.subG.parar(); HZ.subG = null; HZ.lista = []; }
     if (!HZ.subMes){ HZ.subMes = true; HZ.subMes = S.db.collection('hortiEntradas').where('criadoEm', '>=', inicioMes()).onSnapshot(snap => {
       HZ.mes = new Map(snap.docs.map(d => [d.id, {id: d.id, ...d.data()}]));
@@ -596,9 +595,11 @@
     const el = $('#hzDots'); if (el) el.textContent = '●'.repeat(HZ.pin.length) + '○'.repeat(4 - HZ.pin.length);
     if (HZ.pin.length === 4){
       const pin = HZ.pin; HZ.pin = '';
-      const nome = await PINS.conferir('horti', pin, HZ.pins);
-      if (nome === null){ toast('PIN incorreto.', 'err'); try{ beep(false); }catch(e){} render(); return; }
-      HZ.sess = {nome, t: Date.now()}; localStorage.setItem('hz.sess', JSON.stringify(HZ.sess)); render();
+      if (el) el.textContent = 'conferindo…';
+      try{
+        const r = await PINS.conferir('horti', pin);
+        HZ.sess = {nome: r.nome, ate: r.ate}; PINS.guardarSessao('hz.sess', HZ.sess); render();
+      }catch(e){ toast(e.message || 'PIN incorreto.', 'err'); try{ beep(false); }catch(er){} render(); }
     }
   }
 
@@ -609,9 +610,13 @@
     if (p.un !== 'KG' && qtd % 1){ toast('Este produto é por unidade/bandeja: use número inteiro.', 'err'); return; }
     const btn = $('#hzSalvar'); if (btn) btn.disabled = true;
     try{
-      await S.db.collection('hortiEntradas').add({cod: p.cod || '', ean: p.ean || '', desc: p.desc, un: p.un || 'KG', qtd: +qtd.toFixed(3), custo: p.custo || 0, func: quem(), criadoEm: new Date().toISOString()});
+      await S.db.collection('hortiEntradas').add({cod: p.cod || '', ean: p.ean || '', desc: p.desc, un: p.un || 'KG', qtd: +qtd.toFixed(3), custo: p.custo || 0, func: quem(), criadoPor: S.uid || '', criadoEm: new Date().toISOString()});
       toast('Pesagem salva: ' + p.desc + ' · ' + fq(qtd, p.un), 'ok'); HZ.prod = null; render();
-    }catch(e){ toast('Não salvou: ' + e.message, 'err'); if (btn) btn.disabled = false; }
+    }catch(e){
+      // sessão do PIN venceu no servidor: pede o PIN de novo
+      if (e.code === 'permission-denied' && !S.admin){ HZ.sess = null; localStorage.removeItem('hz.sess'); toast('Digite o PIN de novo para salvar.', 'warn'); render(); return; }
+      toast('Não salvou: ' + e.message, 'err'); if (btn) btn.disabled = false;
+    }
   }
 
   function renderHorti(app){
@@ -650,7 +655,7 @@
     const tl = Object.values(tot);
     h += tl.length ? `<div class="card" style="padding:8px 10px"><table>${tl.map(t => `<tr><td>${esc(t.desc)}</td><td class="num"><b>${fq(t.q, t.un)}</b></td></tr>`).join('')}</table></div>` : '<div class="mut" style="padding:6px 2px">Nenhuma pesagem hoje.</div>';
     h += doDia.map(e => `<div class="item and"><div><div class="d">${esc(e.desc)}</div><div class="e">${fq(e.qtd, e.un)} · ${esc(e.func)} · ${horaL(e.criadoEm)}</div></div>
-      ${(S.admin || e.func === quem()) ? `<button class="ghost" onclick="HZ.apagar('${e.id}')" style="color:var(--red)" aria-label="Apagar">✕</button>` : '<span></span>'}</div>`).join('');
+      ${(S.admin || (HZ.sess && e.criadoPor && e.criadoPor === S.uid)) ? `<button class="ghost" onclick="HZ.apagar('${esc(e.id)}')" style="color:var(--red)" aria-label="Apagar">✕</button>` : '<span></span>'}</div>`).join('');
     if (S.admin){
       h += `<div class="card" style="margin-top:14px"><b>Conferentes com PIN</b>
         ${HZ.lista.length ? `<table style="margin-top:6px">${HZ.lista.map((p, i) => `<tr><td>${esc(p.nome)}</td><td class="num"><button class="ghost" onclick="HZ.removerPin(${i})" style="color:var(--red);min-height:32px">Remover</button></td></tr>`).join('')}</table>` : '<div class="mut" style="margin:6px 0">Nenhum cadastrado.</div>'}
@@ -665,17 +670,16 @@
     app.querySelectorAll('[data-a]').forEach(r => r.onclick = () => { HZ.prod = {...HZ._ach[+r.dataset.a]}; HZ.busca = ''; render(); });
   }
 
-  HZ.sair = () => { HZ.sess = null; localStorage.removeItem('hz.sess'); render(); };
+  HZ.sair = () => { HZ.sess = null; localStorage.removeItem('hz.sess'); PINS.sair('horti'); render(); };
   HZ.cancelar = () => { HZ.prod = null; render(); };
   HZ.apagar = id => { const e = HZ.mes.get(id); if (e && confirm('Apagar ' + e.desc + ' (' + fq(e.qtd, e.un) + ')?')) S.db.collection('hortiEntradas').doc(id).delete().catch(er => toast('Não apagou: ' + er.message, 'err')); };
   HZ.addPin = async () => {
     const nome = $('#hzNome').value.trim(), pin = $('#hzPin').value.trim();
     if (!nome || !/^\d{4}$/.test(pin)){ toast('Digite o nome e um PIN de 4 números.', 'err'); return; }
-    const hash = await PINS.hash(pin);
-    if (HZ.lista.some(p => p.hash === hash)){ toast('Esse PIN já é de outra pessoa. Escolha outro.', 'err'); return; }
-    await PINS.adicionar('horti', nome, hash, HZ.pins).then(() => toast('PIN de ' + nome + ' cadastrado.', 'ok')).catch(e => toast('Erro: ' + e.message, 'err'));
+    try{ await PINS.adicionar('horti', nome, pin); toast('PIN de ' + nome + ' cadastrado.', 'ok'); HZ.subG && HZ.subG.juntar(); }
+    catch(e){ toast('Não cadastrei: ' + e.message, 'err'); }
   };
-  HZ.removerPin = i => { const p = HZ.lista[i]; if (!confirm('Remover o PIN de ' + p.nome + '?')) return; PINS.remover('horti', p, HZ.pins).catch(e => toast('Erro: ' + e.message, 'err')); };
+  HZ.removerPin = i => { const p = HZ.lista[i]; if (!p || !confirm('Remover o PIN de ' + p.nome + '?')) return; PINS.remover('horti', p).then(() => HZ.subG && HZ.subG.juntar()).catch(e => toast('Erro: ' + e.message, 'err')); };
 
   // Recebido x perdido no mês (painel do gerente)
   function cruzamentoHorti(){

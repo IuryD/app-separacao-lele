@@ -17,6 +17,14 @@ service cloud.firestore {
       );
     }
 
+    // Sessão de PIN (Etapa 2): documento sessoesPin/{uid}, gravado só pela função pinConferir.
+    function sessaoPinDoc() { return get(/databases/$(database)/documents/sessoesPin/$(request.auth.uid)).data; }
+    function sessaoPin(tipo) {
+      return logado() && exists(/databases/$(database)/documents/sessoesPin/$(request.auth.uid))
+        && sessaoPinDoc().get(tipo, {}).get('ate', timestamp.value(0)) > request.time;
+    }
+    function nomePin(tipo) { return sessaoPinDoc()[tipo].nome; }
+
     // Equipe (contas dos funcionários): só as Cloud Functions gravam.
     // O gerente vê todos; cada funcionário vê só o próprio (o app usa para desconectar quem foi desativado).
     match /equipe/{uid} {
@@ -46,8 +54,9 @@ service cloud.firestore {
       allow read: if logado();
       allow write: if gerente();
     }
+    // As listas antigas de PIN (pinsHorti, pinsNotas) ninguém lê mais (Etapa 2: PIN no servidor).
     match /config/{id} {
-      allow read: if logado();
+      allow read: if logado() && !(id in ['pinsHorti', 'pinsNotas']);
       allow write: if gerente();
     }
 
@@ -85,9 +94,13 @@ service cloud.firestore {
       allow delete: if gerente();
     }
 
-    // Recebimento do hortifruti (pesagem na chegada): qualquer aparelho com o app pesa e apaga.
+    // Etapa 2: só grava quem tem sessão de PIN "horti" aberta pelo servidor (pinConferir),
+    // com o nome da sessão em "func" e o próprio uid em "criadoPor". Apaga: gerente ou quem pesou (com a sessão aberta).
     match /hortiEntradas/{id} {
-      allow read, create, delete: if logado();
+      allow read: if logado();
+      allow create: if gerente()
+        || (sessaoPin('horti') && request.resource.data.func == nomePin('horti') && request.resource.data.criadoPor == request.auth.uid);
+      allow delete: if gerente() || (sessaoPin('horti') && resource.data.get('criadoPor', '') == request.auth.uid);
       allow update: if gerente();
     }
 
@@ -98,12 +111,20 @@ service cloud.firestore {
       allow delete: if gerente();
     }
 
-    // PINs do recebimento do hortifruti e das notas (id = tipo_hash, ver pins.js).
-    // Qualquer aparelho confere UM PIN (get); só o gerente lista, cria ou apaga.
-    // Assim a lista de PINs não fica à vista (antes ficava em config/pinsHorti e config/pinsNotas).
-    match /pins/{id} {
-      allow get: if logado();
-      allow list, write: if gerente();
+    // Etapa 2: os PINs ficam em "pinsSeguros" (sal + scrypt) e só as Cloud Functions leem e gravam.
+    // A coleção antiga "pins" é passada para o formato novo e apagada pela função pinMigrar.
+    match /pins/{id} { allow read, write: if false; }
+    match /pinsSeguros/{id} { allow read, write: if false; }
+    match /pinTentativas/{id} { allow read, write: if false; }
+    // Sessão do PIN (aberta pelo servidor): cada aparelho só vê a sua; ninguém grava pelo app.
+    match /sessoesPin/{uid} {
+      allow read: if logado() && request.auth.uid == uid;
+      allow write: if false;
+    }
+    // Quem entrou com PIN (e quem errou): só o gerente vê.
+    match /pinLog/{id} {
+      allow read: if gerente();
+      allow write: if false;
     }
 
     // Financeiro (contas a receber da Be Honest: títulos e pagamentos): só o gerente.
@@ -116,7 +137,19 @@ service cloud.firestore {
     match /notasEntrada/{id} {
       allow read: if logado();
       allow create, delete: if gerente();
-      allow update: if gerente() || (logado() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'recebidoPor', 'recebidoEm', 'conf', 'obs', 'semBoleto', 'boletoEm', 'boletoPor']));
+      // Etapa 2: quem não é gerente precisa da sessão de PIN "notas" aberta pelo servidor.
+      // Confirmar chegada (com o próprio nome), desfazer (só quem recebeu) ou anotar o boleto (com o próprio nome).
+      allow update: if gerente() || (sessaoPin('notas')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'recebidoPor', 'recebidoUid', 'recebidoEm', 'conf', 'obs', 'semBoleto', 'boletoEm', 'boletoPor'])
+        && (
+          (resource.data.status == 'aguardando' && request.resource.data.status == 'chegou'
+            && request.resource.data.recebidoPor == nomePin('notas') && request.resource.data.recebidoUid == request.auth.uid
+            && request.resource.data.obs is string && request.resource.data.obs.size() <= 300)
+          || (resource.data.status == 'chegou' && request.resource.data.status == 'aguardando'
+            && resource.data.recebidoPor == nomePin('notas'))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['semBoleto', 'boletoEm', 'boletoPor'])
+            && request.resource.data.semBoleto == false && request.resource.data.boletoPor == nomePin('notas'))
+        ));
     }
   }
 }

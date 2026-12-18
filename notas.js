@@ -20,11 +20,11 @@
   if (typeof S === 'undefined' || typeof render !== 'function') return;
 
   // pins/pinsHorti: listas antigas em config · lista/listaHorti: o que o gerente vê (ver pins.js)
-  const NT = {sess: null, pins: [], pinsHorti: [], lista: [], listaHorti: [], subG: null, notas: new Map(), sub: null, subPins: null, filtro: 'chegar', busca: '', pin: '', abrir: null, aviso: ''};
+  const NT = {sess: null, lista: [], listaHorti: [], subG: null, notas: new Map(), sub: null, filtro: 'chegar', busca: '', pin: '', abrir: null, aviso: ''};
   window.NT = NT;
   // Só entram notas emitidas a partir desta data (as de novembro/2026 ficam de fora)
   NT.desde = '2026-12-01';
-  try{ const ss = JSON.parse(localStorage.getItem('nt.sess') || 'null'); if (ss && Date.now() - ss.t < 12 * 3600e3) NT.sess = ss; }catch(e){}
+  NT.sess = PINS.lerSessao('nt.sess');   // sessão aberta pelo servidor (pinConferir), vale 12 h
 
   const real = v => 'R$ ' + (+v || 0).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const dig = s => String(s || '').replace(/\D/g, '');
@@ -37,14 +37,8 @@
   /* ---------- Dados ---------- */
   function assinar(){
     if (!S.db || !S.uid) return;
-    if (!NT.subPins){
-      NT.subPins = [
-        S.db.collection('config').doc('pinsNotas').onSnapshot(d => { NT.pins = (d.exists && d.data().lista) || []; if (NT.subG) NT.subG.forEach(x => x.juntar()); else redesenhar(); }, () => {}),
-        S.db.collection('config').doc('pinsHorti').onSnapshot(d => { NT.pinsHorti = (d.exists && d.data().lista) || []; if (NT.subG) NT.subG.forEach(x => x.juntar()); }, () => {})
-      ];
-    }
-    if (S.admin && !NT.subG) NT.subG = [PINS.assinarGerente('notas', () => NT.pins, l => { NT.lista = l; redesenhar(); }),
-                                        PINS.assinarGerente('horti', () => NT.pinsHorti, l => { NT.listaHorti = l; redesenhar(); })];
+    if (S.admin && !NT.subG) NT.subG = [PINS.assinarGerente('notas', l => { NT.lista = l; redesenhar(); }),
+                                        PINS.assinarGerente('horti', l => { NT.listaHorti = l; redesenhar(); })];
     if (!S.admin && NT.subG){ NT.subG.forEach(x => x.parar()); NT.subG = null; NT.lista = []; NT.listaHorti = []; }
     if (!NT.sub && liberado()){
       // Para chegar: todas · Chegaram: só os últimos 15 dias
@@ -68,9 +62,11 @@
     const el = $('#ntDots'); if (el) el.textContent = '●'.repeat(NT.pin.length) + '○'.repeat(4 - NT.pin.length);
     if (NT.pin.length === 4){
       const pin = NT.pin; NT.pin = '';
-      const nome = await PINS.conferir('notas', pin, NT.pins);
-      if (nome === null){ toast('PIN incorreto.', 'err'); try{ beep(false); }catch(e){} render(); return; }
-      NT.sess = {nome, t: Date.now()}; localStorage.setItem('nt.sess', JSON.stringify(NT.sess)); render();
+      if (el) el.textContent = 'conferindo…';
+      try{
+        const r = await PINS.conferir('notas', pin);
+        NT.sess = {nome: r.nome, ate: r.ate}; PINS.guardarSessao('nt.sess', NT.sess); render();
+      }catch(e){ toast(e.message || 'PIN incorreto.', 'err'); try{ beep(false); }catch(er){} render(); }
     }
   }
 
@@ -98,21 +94,26 @@
     if (conf !== 'ok' && !obs){ toast('Escreva o que aconteceu (ex.: faltou 1 caixa).', 'err'); $('#ntObs')?.focus(); return; }
     const btn = $('#ntOk'); if (btn) btn.disabled = true;
     try{
-      await S.db.collection('notasEntrada').doc(id).update({status: 'chegou', recebidoPor: quem(), recebidoEm: new Date().toISOString(), conf, obs, semBoleto, boletoEm: '', boletoPor: ''});
+      await S.db.collection('notasEntrada').doc(id).update({status: 'chegou', recebidoPor: quem(), recebidoUid: S.uid || '', recebidoEm: new Date().toISOString(), conf, obs: obs.slice(0, 300), semBoleto, boletoEm: '', boletoPor: ''});
       toast('Recebida: NF ' + n.numero + ' · ' + n.fornecedor + (semBoleto ? ' · SEM BOLETO' : ''), semBoleto ? 'warn' : 'ok'); NT.abrir = null; render();
-    }catch(e){ toast('Não salvou: ' + e.message, 'err'); if (btn) btn.disabled = false; }
+    }catch(e){ if (!sessaoVenceu(e)){ toast('Não salvou: ' + e.message, 'err'); if (btn) btn.disabled = false; } }
+  }
+  // Sessão do PIN venceu no servidor: pede o PIN de novo
+  function sessaoVenceu(e){
+    if (e && e.code === 'permission-denied' && !S.admin){ NT.sess = null; localStorage.removeItem('nt.sess'); toast('Digite o PIN de novo para salvar.', 'warn'); render(); return true; }
+    return false;
   }
   function desfazer(id){
     const n = NT.notas.get(id); if (!n) return;
     if (!S.admin && n.recebidoPor !== quem()){ toast('Só quem recebeu ou o gerente pode desfazer.', 'err'); return; }
     if (!confirm('Desfazer o recebimento da NF ' + n.numero + ' (' + n.fornecedor + ')?')) return;
-    S.db.collection('notasEntrada').doc(id).update({status: 'aguardando', recebidoPor: '', recebidoEm: '', conf: '', obs: '', semBoleto: false, boletoEm: '', boletoPor: ''}).catch(e => toast('Erro: ' + e.message, 'err'));
+    S.db.collection('notasEntrada').doc(id).update({status: 'aguardando', recebidoPor: '', recebidoUid: '', recebidoEm: '', conf: '', obs: '', semBoleto: false, boletoEm: '', boletoPor: ''}).catch(e => { if (!sessaoVenceu(e)) toast('Erro: ' + e.message, 'err'); });
   }
 
   function boletoChegou(id){
     const n = NT.notas.get(id); if (!n) return;
     if (!confirm('O boleto da NF ' + n.numero + ' (' + n.fornecedor + ') chegou?')) return;
-    S.db.collection('notasEntrada').doc(id).update({semBoleto: false, boletoEm: new Date().toISOString(), boletoPor: quem()}).then(() => toast('Boleto anotado.', 'ok')).catch(e => toast('Erro: ' + e.message, 'err'));
+    S.db.collection('notasEntrada').doc(id).update({semBoleto: false, boletoEm: new Date().toISOString(), boletoPor: quem()}).then(() => toast('Boleto anotado.', 'ok')).catch(e => { if (!sessaoVenceu(e)) toast('Erro: ' + e.message, 'err'); });
   }
 
   /* ---------- Sincronizar com o Avanço (gerente / rotina do Claude) ----------
@@ -220,7 +221,7 @@
         <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input id="ntNome" placeholder="Nome" style="flex:2;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">
         <input id="ntPin" inputmode="numeric" maxlength="4" placeholder="PIN" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">
         <button class="pri" onclick="NT.addPin()" style="min-height:40px">Adicionar</button></div>
-        ${NT.listaHorti.some(p => !NT.lista.some(x => x.hash === p.hash)) ? `<button onclick="NT.copiarHorti()" style="margin-top:8px;width:100%">Copiar os PINs do recebimento do hortifruti (${NT.listaHorti.length})</button>` : ''}
+        ${NT.listaHorti.some(p => !NT.lista.some(x => x.nome.toLowerCase() === p.nome.toLowerCase())) ? `<button onclick="NT.copiarHorti()" style="margin-top:8px;width:100%">Copiar os PINs do recebimento do hortifruti (${NT.listaHorti.length})</button>` : ''}
         <p class="mut" style="margin:8px 0 0">A lista de notas vem do Avanço (pré-notas do manifesto). Peça ao Claude "atualizar notas do recebimento" para puxar as novas.${NT.syncEm ? ' Última atualização: ' + horaBR(NT.syncEm) + '.' : ''}</p></div>`;
     }
     root.innerHTML = h;
@@ -244,23 +245,21 @@
   NT.desfazer = desfazer;
   NT.boletoChegou = boletoChegou;
   NT.aba = f => { NT.filtro = f; NT.abrir = null; desenhar(); };
-  NT.sair = () => { NT.sess = null; localStorage.removeItem('nt.sess'); render(); };
+  NT.sair = () => { NT.sess = null; localStorage.removeItem('nt.sess'); PINS.sair('notas'); render(); };
+  const recarregarPins = () => { if (NT.subG) NT.subG.forEach(x => x.juntar()); };
   NT.addPin = async () => {
     const nome = $('#ntNome').value.trim(), pin = $('#ntPin').value.trim();
     if (!nome || !/^\d{4}$/.test(pin)){ toast('Digite o nome e um PIN de 4 números.', 'err'); return; }
-    const hash = await PINS.hash(pin);
-    if (NT.lista.some(p => p.hash === hash)){ toast('Esse PIN já é de outra pessoa. Escolha outro.', 'err'); return; }
-    await PINS.adicionar('notas', nome, hash, NT.pins).then(() => toast('PIN de ' + nome + ' cadastrado.', 'ok')).catch(e => toast('Erro: ' + e.message, 'err'));
+    try{ await PINS.adicionar('notas', nome, pin); toast('PIN de ' + nome + ' cadastrado.', 'ok'); recarregarPins(); }
+    catch(e){ toast('Não cadastrei: ' + e.message, 'err'); }
   };
-  NT.removerPin = i => { const p = NT.lista[i]; if (!confirm('Remover o PIN de ' + p.nome + '?')) return; PINS.remover('notas', p, NT.pins).catch(e => toast('Erro: ' + e.message, 'err')); };
+  NT.removerPin = i => { const p = NT.lista[i]; if (!p || !confirm('Remover o PIN de ' + p.nome + '?')) return; PINS.remover('notas', p).then(recarregarPins).catch(e => toast('Erro: ' + e.message, 'err')); };
+  // Copia (no servidor) os PINs do hortifruti de quem ainda não tem PIN de nota (pelo nome)
   NT.copiarHorti = async () => {
-    const novos = NT.listaHorti.filter(p => !NT.lista.some(x => x.hash === p.hash));
+    const novos = NT.listaHorti.filter(p => !NT.lista.some(x => x.nome.toLowerCase() === p.nome.toLowerCase()));
     if (!confirm('Copiar ' + novos.length + ' PIN(s) do hortifruti: ' + novos.map(p => p.nome).join(', ') + '?')) return;
-    try{
-      if (PINS.regraOk){ for (const p of novos) await PINS.adicionar('notas', p.nome, p.hash, NT.pins); }
-      else await S.db.collection('config').doc('pinsNotas').set({lista: [...NT.pins, ...novos.map(p => ({nome: p.nome, hash: p.hash}))]});
-      toast('PINs copiados.', 'ok');
-    }catch(e){ toast('Erro: ' + e.message, 'err'); }
+    try{ const r = await PINS.copiar('horti', 'notas'); toast('PINs copiados (' + r.copiados + ').', 'ok'); recarregarPins(); }
+    catch(e){ toast('Erro: ' + e.message, 'err'); }
   };
 
   /* ---------- Atalho na tela inicial ---------- */

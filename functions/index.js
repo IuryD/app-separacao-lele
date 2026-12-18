@@ -137,6 +137,9 @@ exports.gerenteInicial = onCall(opts(), async req => {
   return {ok: true};
 });
 
+// ---------- Etapa 2: PIN no servidor (functions/pins.js) ----------
+Object.assign(exports, require('./pins')({LOJA, opts, exigirGerente, texto}));
+
 async function log(loja, por, acao, alvo, extra){
   try{ await db().collection('equipeLog').add({loja, por, acao, alvo, ...extra, em: FieldValue.serverTimestamp()}); }catch(e){ console.warn('log', e); }
 }

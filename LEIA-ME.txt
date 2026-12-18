@@ -1,5 +1,19 @@
 APP DE SEPARAÇÃO DE PEDIDOS – PASSO A PASSO
 
+v60 (18/12/2026, projeto Segurança, branch "seguranca", cache separacao-v60) — ETAPA 2: PIN conferido no servidor
+- O celular não lê mais nenhum PIN. Quem confere é a Cloud Function pinConferir (functions/pins.js).
+- 5 PINs errados seguidos = bloqueio de 15 minutos (por conta e por aparelho; 20 erros pela mesma rede). Fica registrado quem entrou e quem errou (coleção pinLog, só gerente vê).
+- PINs guardados com sal + scrypt na coleção pinsSeguros (ninguém lê pelo app, nem o gerente). Antes o hash não tinha sal: dava para descobrir qualquer PIN em menos de 1 segundo.
+- Acertou o PIN: o servidor abre uma sessão de 12 h (sessoesPin/{uid}). As regras só aceitam pesagem do hortifruti e recebimento de nota com essa sessão, e com o nome da própria sessão (não dá para gravar no nome de outro).
+  Sessão venceu no meio do uso: o app pede o PIN de novo.
+- Notas: confirmar chegada grava também recebidoUid; só quem recebeu (ou o gerente) desfaz; observação até 300 letras.
+- Hortifruti: pesagem grava criadoPor (uid). Apagar: gerente ou quem pesou, com a sessão aberta.
+- Gerente: cadastrar/remover/copiar PIN pelas funções. Ao abrir a tela do Hortifruti ou das Notas, os PINs antigos (coleção pins e listas config/pinsHorti, config/pinsNotas) passam sozinhos para o formato novo e os antigos são apagados (pinMigrar). Ninguém precisa trocar de PIN.
+- Regras: pins, pinsSeguros, pinTentativas fechadas; config/pinsHorti e config/pinsNotas ninguém lê; sessoesPin cada um lê a sua; pinLog só gerente.
+- ORDEM PARA PUBLICAR: (1) deploy das functions; (2) publicar o app (merge); (3) gerente abre Hortifruti e Notas uma vez (migra os PINs); (4) só então publicar firestore.rules.
+  Se publicar as regras antes do passo 3, o app antigo para de conferir PIN até o app novo entrar.
+- Testes no emulador: testes/etapa2.test.mjs (migração, ninguém lê PIN, limite de tentativas, sessão exigida, nome da sessão).
+
 v59 (18/12/2026, projeto Segurança, branch "seguranca", cache separacao-v59) — ETAPA 1: login por funcionário
 - Cada funcionário tem a sua conta (usuário + senha), criada pelo gerente na tela nova "Equipe" (painel do gerente, ou .../#equipe).
   Função: gerente, separador, recebimento ou caixa. Botões: Função, Nova senha, Desativar/Reativar.
