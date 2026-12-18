@@ -19,8 +19,9 @@
 (function(){
   if (typeof S === 'undefined' || typeof render !== 'function') return;
 
-  const CX = {sess: null, pins: [], lista: [], subG: null, cancel: new Map(), fech: new Map(), sub: null, aba: 'cancel', pin: '', form: null, aviso: '', enviando: false};
+  const CX = {sess: null, pins: [], lista: [], subG: null, cancel: new Map(), fech: new Map(), desc: new Map(), abrirDesc: null, sub: null, aba: 'cancel', pin: '', form: null, aviso: '', enviando: false};
   window.CX = CX;
+  CX.motivosDesc = ['Preço da etiqueta / gôndola menor', 'Oferta não carregou no PDV', 'Produto avariado / perto do vencimento', 'Arredondamento / troco', 'Desconto autorizado pela gerência', 'Compra de funcionário', 'Outro'];
   CX.motivos = ['Cliente desistiu', 'Erro de bipagem / digitação', 'Preço diferente da gôndola', 'Pagamento recusado / faltou dinheiro', 'Produto com defeito / vencido', 'Teste / treinamento', 'Outro'];
   try{ const ss = JSON.parse(localStorage.getItem('cx.sess') || 'null'); if (ss && Date.now() - ss.t < 12 * 3600e3) CX.sess = ss; }catch(e){}
 
@@ -49,11 +50,15 @@
       const erro = e => { CX.sub = null; CX.aviso = 'Não consegui ler a frente de caixa (' + (e.code || e.message) + '). Se aparecer "permission-denied", falta publicar as regras caixaCancel / caixaFech / caixaFotos no Firebase.'; redesenhar(); };
       CX.sub = [
         S.db.collection('caixaCancel').where('dia', '>=', desde).onSnapshot(s => { CX.cancel = new Map(s.docs.map(d => [d.id, {id: d.id, ...d.data()}])); CX.aviso = ''; redesenhar(); }, erro),
-        S.db.collection('caixaFech').where('dia', '>=', desde).onSnapshot(s => { CX.fech = new Map(s.docs.map(d => [d.id, {id: d.id, ...d.data()}])); CX.aviso = ''; redesenhar(); }, erro)
+        S.db.collection('caixaFech').where('dia', '>=', desde).onSnapshot(s => { CX.fech = new Map(s.docs.map(d => [d.id, {id: d.id, ...d.data()}])); CX.aviso = ''; redesenhar(); }, erro),
+        // descontos e cupons cancelados vindos do Avanço: a fiscal vê os últimos 7 dias (para justificar os que ficaram)
+        S.db.collection('caixaDesc').where('dia', '>=', S.admin ? desde : diaDe(new Date(Date.now() - 7 * 864e5))).onSnapshot(s => { CX.desc = new Map(s.docs.map(d => [d.id, {id: d.id, ...d.data()}])); redesenhar(); }, () => {})
       ];
     }
   }
   const doDia = (m, dia) => [...m.values()].filter(x => x.dia === dia).sort((a, b) => (b.em || '').localeCompare(a.em || ''));
+  const pendentes = () => [...CX.desc.values()].filter(d => !d.motivo).sort((a, b) => (b.dia + (b.hora || '')).localeCompare(a.dia + (a.hora || '')));
+  const somaDesc = l => l.filter(d => d.tipo === 'desconto').reduce((s, d) => s + (+d.desconto || 0), 0);
   const somaCancel = l => l.reduce((s, c) => s + (+c.valor || 0), 0);
   function porMotivo(l){
     const m = {}; l.forEach(c => { (m[c.motivo] ||= {motivo: c.motivo, v: 0, n: 0}); m[c.motivo].v += +c.valor || 0; m[c.motivo].n++; });
@@ -176,15 +181,53 @@
     }catch(e){ toast('Erro: ' + e.message, 'err'); }
   }
 
+  /* ---------- Descontos e cupons cancelados vindos do Avanço ---------- */
+  async function justificar(id){
+    const d = CX.desc.get(id); if (!d) return;
+    const motivo = $('#cxDMotivo')?.value || '', obs = ($('#cxDObs')?.value || '').trim();
+    if (!motivo){ toast('Escolha o motivo.', 'err'); return; }
+    if (motivo === 'Outro' && !obs){ toast('Explique o motivo na observação.', 'err'); $('#cxDObs')?.focus(); return; }
+    try{
+      await S.db.collection('caixaDesc').doc(id).update({motivo, obs, justificadoPor: quem(), justificadoEm: new Date().toISOString()});
+      toast('Justificado: ' + (d.tipo === 'cancelado' ? 'cupom cancelado' : 'desconto de ' + real(d.desconto)), 'ok'); CX.abrirDesc = null; desenhar();
+    }catch(e){ toast('Não salvou: ' + e.message, 'err'); }
+  }
+  /* Sincronizar (gerente / rotina do Claude):
+     lista: [{dia:'aaaa-mm-dd', pdv, nnf, docPdv, chave, hora:'hh:mm', tipo:'desconto'|'cancelado', bruta, desconto, liquida,
+              itens:[{cod, desc, qtd, un, vUn, vProd, vDesc}], pagamento:[{forma, valor}]}]
+     Não mexe em motivo/obs/quem justificou. */
+  CX.sincronizarDescontos = async lista => {
+    if (!S.admin) throw new Error('Entre como gerente.');
+    const agora = new Date().toISOString(); let novos = 0, atual = 0;
+    let lote = S.db.batch(), n = 0;
+    for (const x of lista){
+      const id = String(x.chave || '').replace(/\D/g, '').length === 44 ? String(x.chave).replace(/\D/g, '') : `${x.dia}_${x.pdv}_${x.nnf}`;
+      const dados = {dia: x.dia, pdv: String(x.pdv || ''), nnf: String(x.nnf || ''), docPdv: String(x.docPdv || ''), chave: String(x.chave || ''), hora: x.hora || '',
+        tipo: x.tipo === 'cancelado' ? 'cancelado' : 'desconto', bruta: +x.bruta || 0, desconto: +x.desconto || 0, liquida: +x.liquida || 0,
+        itens: (x.itens || []).slice(0, 80).map(i => ({cod: String(i.cod || ''), desc: String(i.desc || ''), qtd: +i.qtd || 0, un: i.un || '', vUn: +i.vUn || 0, vProd: +i.vProd || 0, vDesc: +i.vDesc || 0})),
+        pagamento: (x.pagamento || []).map(p => ({forma: String(p.forma || ''), valor: +p.valor || 0})), sincEm: agora};
+      const ref = S.db.collection('caixaDesc').doc(id);
+      const ex = CX.desc.get(id) || (await ref.get().then(d => d.exists ? d.data() : null));
+      if (ex){ lote.set(ref, dados, {merge: true}); atual++; }
+      else { lote.set(ref, {...dados, motivo: '', obs: '', justificadoPor: '', justificadoEm: '', criadoEm: agora}); novos++; }
+      if (++n >= 400){ await lote.commit(); lote = S.db.batch(); n = 0; }
+    }
+    if (n) await lote.commit();
+    await S.db.collection('config').doc('caixaDescSync').set({em: agora, qtd: lista.length});
+    return {novos, atualizados: atual, pendentes: pendentes().length};
+  };
+
   /* ---------- Para a rotina do Claude (gerente logado) ---------- */
   CX.foto = async id => { const d = await S.db.collection('caixaFotos').doc(id).get(); if (!d.exists) throw new Error('foto não existe'); return d.data().img; };
   // Resumo do dia: cancelamentos (total, por motivo, por operadora) e fechamentos enviados
   CX.resumoDia = async (dia = hoje()) => {
-    const [c, f] = await Promise.all([S.db.collection('caixaCancel').where('dia', '==', dia).get(), S.db.collection('caixaFech').where('dia', '==', dia).get()]);
+    const [c, f, ds] = await Promise.all([S.db.collection('caixaCancel').where('dia', '==', dia).get(), S.db.collection('caixaFech').where('dia', '==', dia).get(), S.db.collection('caixaDesc').where('dia', '==', dia).get()]);
+    const av = ds.docs.map(d => ({id: d.id, ...d.data()}));
     const canc = c.docs.map(d => ({id: d.id, ...d.data()}));
     const porOp = {}; canc.forEach(x => { (porOp[x.operadora] ||= {operadora: x.operadora, v: 0, n: 0}); porOp[x.operadora].v += +x.valor || 0; porOp[x.operadora].n++; });
     return {dia, cancelTotal: Math.round(somaCancel(canc) * 100) / 100, cancelQtd: canc.length, porMotivo: porMotivo(canc), porOperadora: Object.values(porOp).sort((a, b) => b.v - a.v),
-      cancelamentos: canc, fechamentos: f.docs.map(d => ({id: d.id, ...d.data()}))};
+      cancelamentos: canc, fechamentos: f.docs.map(d => ({id: d.id, ...d.data()})),
+      descontoTotal: Math.round(somaDesc(av) * 100) / 100, descontos: av.filter(x => x.tipo === 'desconto'), cuponsCancelados: av.filter(x => x.tipo === 'cancelado'), semJustificativa: av.filter(x => !x.motivo).length};
   };
   // Mostra todas as fotos de fechamento do dia, grandes, numa tela só (para ler/print)
   CX.mostrarFotos = async (dia = hoje()) => {
@@ -271,6 +314,25 @@
       ${S.admin ? `<button class="ghost" onclick="CX.apagarCancel('${c.id}')" style="font-size:13px;min-height:36px;color:var(--red)">Apagar</button>` : '<span></span>'}</div>`;
   }
 
+  function cartaoDesc(d){
+    const canc = d.tipo === 'cancelado';
+    const cab = `<div class="d"><b>${canc ? 'Cupom cancelado · ' + real(d.bruta) : 'Desconto ' + real(d.desconto)}</b> · PDV ${esc(d.pdv)} · ${diaBR(d.dia)} ${esc(d.hora || '')}</div>
+      <div class="e">Cupom ${esc(d.docPdv || '')} · NFC-e ${esc(d.nnf)} · compra ${real(d.bruta)}${canc ? '' : ' → paga ' + real(d.liquida)}${(d.pagamento || []).length ? ' · ' + d.pagamento.map(p => esc(p.forma)).join(' + ') : ''}</div>`;
+    const itens = (d.itens || []).length ? `<table style="margin-top:6px;font-size:13px">${d.itens.map(i => `<tr style="${i.vDesc ? 'background:var(--amber-bg);font-weight:600' : ''}"><td>${esc(i.desc)}</td><td class="num">${(+i.qtd).toLocaleString('pt-BR')} ${esc(i.un)}</td><td class="num">${real(i.vProd)}</td><td class="num" style="color:var(--red)">${i.vDesc ? '−' + real(i.vDesc) : ''}</td></tr>`).join('')}</table>` : '<div class="mut">Itens ainda não carregados.</div>';
+    if (d.motivo) return `<div class="item ok"><div>${cab}<div class="e"><span class="st" style="background:var(--green-bg,#e3f1e8);color:var(--green)">${esc(d.motivo)}</span>${d.obs ? ' “' + esc(d.obs) + '”' : ''} · ${esc(d.justificadoPor || '')} ${hora(d.justificadoEm)}</div></div><span></span></div>`;
+    if (CX.abrirDesc === d.id){
+      const mots = canc ? CX.motivos : CX.motivosDesc;
+      return `<div class="card" style="border:2px solid var(--amber)">${cab}${itens}
+        <b style="display:block;margin-top:10px">Por que ${canc ? 'cancelou' : 'deu o desconto'}?</b>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${mots.map(m => `<button class="cxDMot" data-m="${esc(m)}" onclick="CX.motivoDesc(this)" style="min-height:40px;font-size:14px;padding:6px 10px">${esc(m)}</button>`).join('')}</div>
+        <input type="hidden" id="cxDMotivo" value="">
+        <input id="cxDObs" placeholder="Observação (obrigatória se for “Outro”)" style="${inp};margin-top:8px">
+        <div class="row" style="margin-top:10px"><button onclick="CX.fecharDesc()" style="flex:1">Voltar</button><button class="pri" onclick="CX.justificar('${d.id}')" style="flex:2">Salvar justificativa</button></div>
+        <div class="mut" style="margin-top:6px">Justificando como <b>${esc(quem())}</b></div></div>`;
+    }
+    return `<div class="item"><div>${cab}${itens}</div><button onclick="CX.abrirD('${d.id}')" style="min-width:96px;font-weight:600;border:2px solid var(--amber);color:var(--amber)">Justificar</button></div>`;
+  }
+
   function cartaoFech(f){
     const fotos = (f.fotoIds || []).map((id, i) => `<button onclick="CX.verFoto('${id}')" style="min-height:34px;padding:4px 10px;font-size:13px">📷 ${i + 1}</button>`).join(' ');
     return `<div class="item ${f.conferido ? 'ok' : ''}"><div><div class="d"><b>PDV ${esc(f.pdv)} · ${esc(f.operadora)}</b>${CX.aba === 'hist' ? ' · ' + diaBR(f.dia) : ''}</div>
@@ -283,11 +345,11 @@
 
   function desenhar(){
     const root = $('#cxRoot'); if (!root) return;
-    const hj = hoje(), canc = doDia(CX.cancel, hj), fech = doDia(CX.fech, hj);
+    const hj = hoje(), canc = doDia(CX.cancel, hj), fech = doDia(CX.fech, hj), pend = pendentes();
     if (CX.aba === 'hist' && !S.admin) CX.aba = 'cancel';
     let h = `<div class="row" style="margin-bottom:8px"><span class="mut" style="flex:1">Entrou como <b>${esc(quem())}</b></span>${CX.sess ? `<button onclick="CX.sair()" style="min-height:36px;padding:6px 12px;font-size:14px">Sair</button>` : ''}</div>`;
     if (CX.aviso) h += `<div class="msg err" style="margin-bottom:8px">${esc(CX.aviso)}</div>`;
-    h += `<div class="tabs" style="margin:0 0 10px"><button class="${CX.aba === 'cancel' ? 'on' : ''}" onclick="CX.mudarAba('cancel')">Cancelamentos (${canc.length})</button><button class="${CX.aba === 'fech' ? 'on' : ''}" onclick="CX.mudarAba('fech')">Fechamentos (${fech.length})</button>${S.admin ? `<button class="${CX.aba === 'hist' ? 'on' : ''}" onclick="CX.mudarAba('hist')">31 dias</button>` : ''}</div>`;
+    h += `<div class="tabs" style="margin:0 0 10px"><button class="${CX.aba === 'desc' ? 'on' : ''}" onclick="CX.mudarAba('desc')" style="${pend.length && CX.aba !== 'desc' ? 'color:var(--amber);border-color:var(--amber)' : ''}">Justificar (${pend.length})</button><button class="${CX.aba === 'cancel' ? 'on' : ''}" onclick="CX.mudarAba('cancel')">Cancelamentos (${canc.length})</button><button class="${CX.aba === 'fech' ? 'on' : ''}" onclick="CX.mudarAba('fech')">Fechamentos (${fech.length})</button>${S.admin ? `<button class="${CX.aba === 'hist' ? 'on' : ''}" onclick="CX.mudarAba('hist')">31 dias</button>` : ''}</div>`;
 
     if (CX.form && CX.form.tipo === 'cancel') h += formCancel();
     else if (CX.form && CX.form.tipo === 'fech') h += formFech();
@@ -297,6 +359,11 @@
         <button class="pri" onclick="CX.novo('cancel')" style="min-height:48px">+ Cancelamento</button></div>`;
       if (pm.length) h += `<div class="card"><b>Por motivo (hoje)</b><table style="margin-top:6px">${pm.map(m => `<tr><td>${esc(m.motivo)}</td><td class="num">${m.n}×</td><td class="num"><b>${real(m.v)}</b></td></tr>`).join('')}</table></div>`;
       h += canc.length ? canc.map(cartaoCancel).join('') : `<div class="mut" style="padding:10px 2px">${CX.sub ? 'Nenhum cancelamento registrado hoje.' : 'Carregando…'}</div>`;
+    } else if (CX.aba === 'desc'){
+      const dh = doDia(CX.desc, hj), feitos = dh.filter(d => d.motivo);
+      h += `<div class="card"><div class="mut">Descontos e cupons cancelados que vieram do Avanço</div><div style="font-family:var(--cond);font-size:28px;font-weight:700">${pend.length} para justificar</div><div class="mut">Hoje: desconto ${real(somaDesc(dh))} · ${dh.filter(d => d.tipo === 'cancelado').length} cupom(ns) cancelado(s)${CX.descSyncEm ? ' · atualizado ' + hora(CX.descSyncEm) : ''}</div></div>`;
+      h += pend.length ? pend.map(cartaoDesc).join('') : '<div class="mut" style="padding:10px 2px">Nada para justificar. 👍</div>';
+      if (feitos.length) h += `<h3 style="margin:14px 0 6px">Justificados hoje</h3>` + feitos.map(cartaoDesc).join('');
     } else if (CX.aba === 'fech'){
       h += `<div class="card" style="display:flex;align-items:center;gap:12px"><div style="flex:1"><div class="mut">Fechamentos enviados hoje</div><div style="font-family:var(--cond);font-size:28px;font-weight:700">${fech.length}</div><div class="mut">A rotina do fechamento do dia lê as fotos daqui.</div></div>
         <button class="pri" onclick="CX.novo('fech')" style="min-height:48px">+ Fechamento</button></div>`;
@@ -322,7 +389,7 @@
     if (S.view === 'menu'){ cartaoPainel(); return; }
     if (S.view !== 'caixa') return;
     if (!$('#cxRoot') || !liberado()) return render();
-    if (CX.form) return;   // não apaga o que está sendo digitado
+    if (CX.form || CX.abrirDesc) return;   // não apaga o que está sendo digitado
     desenhar();
   }
 
@@ -331,6 +398,10 @@
   CX.tipo = t => { $('#cxTipo').value = t; $('#cxT_item').classList.toggle('on', t === 'item'); $('#cxT_cupom').classList.toggle('on', t === 'cupom'); $('#cxProd').style.display = t === 'item' ? '' : 'none'; };
   CX.motivo = b => { document.querySelectorAll('.cxMot').forEach(x => x.classList.toggle('pri', x === b)); $('#cxMotivo').value = b.dataset.m; if (b.dataset.m === 'Outro') $('#cxObs').focus(); };
   CX.salvarCancel = salvarCancel;
+  CX.abrirD = id => { CX.abrirDesc = id; desenhar(); };
+  CX.fecharDesc = () => { CX.abrirDesc = null; desenhar(); };
+  CX.motivoDesc = b => { document.querySelectorAll('.cxDMot').forEach(x => x.classList.toggle('pri', x === b)); $('#cxDMotivo').value = b.dataset.m; if (b.dataset.m === 'Outro') $('#cxDObs').focus(); };
+  CX.justificar = justificar;
   CX.apagarCancel = apagarCancel;
   CX.escolherFotos = escolherFotos;
   CX.tirarFoto = i => { guardarCamposFech(); CX.form.fotos.splice(i, 1); desenhar(); };
@@ -339,7 +410,7 @@
   CX.conferir = conferir;
   CX.apagarFech = apagarFech;
   CX.verDia = d => { CX.diaHist = CX.diaHist === d ? null : d; desenhar(); };
-  CX.mudarAba = a => { CX.aba = a; CX.form = null; desenhar(); };
+  CX.mudarAba = a => { CX.aba = a; CX.form = null; CX.abrirDesc = null; desenhar(); };
   CX.sair = () => { CX.sess = null; localStorage.removeItem('cx.sess'); if (CX.sub){ CX.sub.forEach(f => f()); CX.sub = null; } render(); };
   CX.addPin = async () => {
     const nome = $('#cxNome').value.trim(), pin = $('#cxPinNovo').value.trim();
@@ -364,12 +435,13 @@
     cartaoMenu();
     const app = $('#app'); if (!app || !S.admin) return;
     const k = app.querySelector('.kpis4'); if (!k) return;
-    const hj = hoje(), canc = doDia(CX.cancel, hj), fech = doDia(CX.fech, hj), pm = porMotivo(canc);
+    const hj = hoje(), canc = doDia(CX.cancel, hj), fech = doDia(CX.fech, hj), pm = porMotivo(canc), dh = doDia(CX.desc, hj), pend = pendentes();
     let d = $('#cxPainel');
     if (!d){ d = document.createElement('div'); d.id = 'cxPainel'; d.className = 'card'; d.style.cssText = 'display:flex;gap:12px;align-items:center;cursor:pointer;margin-bottom:12px'; d.onclick = () => { CX.aba = 'cancel'; go('caixa'); }; k.after(d); }
     d.innerHTML = `<div style="flex:1"><div class="mut" style="font-size:13px;font-weight:500">Cancelamentos hoje · ao vivo</div>
       <div style="font-family:var(--cond);font-size:28px;font-weight:700;color:${canc.length ? 'var(--red)' : 'var(--ink)'};font-variant-numeric:tabular-nums">${CX.sub ? real(somaCancel(canc)) : '…'}</div>
-      <div class="mut" style="font-size:12px">${canc.length} registro${canc.length === 1 ? '' : 's'}${pm.length ? ' · mais comum: ' + esc(pm[0].motivo) : ''} · ${fech.length} fechamento${fech.length === 1 ? '' : 's'} enviado${fech.length === 1 ? '' : 's'}</div></div>
+      <div class="mut" style="font-size:12px">${canc.length} registro${canc.length === 1 ? '' : 's'}${pm.length ? ' · mais comum: ' + esc(pm[0].motivo) : ''} · ${fech.length} fechamento${fech.length === 1 ? '' : 's'} enviado${fech.length === 1 ? '' : 's'}</div>
+      <div style="font-size:13px;margin-top:4px">Descontos hoje <b>${real(somaDesc(dh))}</b> · cupons cancelados ${dh.filter(d => d.tipo === 'cancelado').length}${pend.length ? ` · <b style="color:var(--amber)">${pend.length} sem justificativa</b>` : ''}</div></div>
       <b style="font-size:22px;color:var(--mut)">›</b>`;
   }
 
@@ -385,6 +457,7 @@
   // gerente: começa a acompanhar os cancelamentos assim que entrar (para o painel ficar ao vivo)
   const t0 = setInterval(() => { if (S.db && S.uid){ clearInterval(t0); if (S.admin || CX.sess){ assinar(); if (S.view === 'menu') cartaoPainel(); } } }, 1500);
 
+  const t1 = setInterval(() => { if (S.db && S.uid && S.admin){ clearInterval(t1); S.db.collection('config').doc('caixaDescSync').onSnapshot(d => { CX.descSyncEm = d.exists ? d.data().em : ''; }, () => {}); } }, 2000);
   // Link direto .../#caixa
   if (location.hash === '#caixa' && !/shared=1/.test(location.search)) S.view = 'caixa';
   render();
