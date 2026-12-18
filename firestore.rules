@@ -117,5 +117,11 @@ service cloud.firestore {
       allow read, create: if logado();
       allow update, delete: if gerente();
     }
+    // Descontos dados no PDV (vêm do Avanço): só o gerente cria/apaga; a fiscal só preenche a justificativa.
+    match /caixaDesc/{id} {
+      allow read: if logado();
+      allow create, delete: if gerente();
+      allow update: if gerente() || (logado() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['motivo', 'obs', 'justificadoPor', 'justificadoEm']));
+    }
   }
 }

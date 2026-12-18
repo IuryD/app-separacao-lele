@@ -6,7 +6,9 @@ v59 (18/12/2026, cache separacao-v59) — Frente de caixa
 - Aba Fechamentos: foto do cupom "Fechamento do Operador" (até 3 por caixa, comprimidas no celular), dinheiro contado e sangria final opcionais. Gerente marca "Conferi" ou apaga.
 - Gerente: aba "31 dias" e cartão "Cancelamentos hoje · ao vivo" no painel principal (logo abaixo dos 4 números).
 - Para a rotina do Claude (gerente logado): CX.resumoDia('aaaa-mm-dd') devolve total cancelado, por motivo, por operadora e os fechamentos; CX.foto(id) devolve a foto; CX.mostrarFotos(dia) mostra todas as fotos do dia numa tela só.
-- Dados: coleções caixaCancel, caixaFech, caixaFotos. PRECISA publicar as regras novas no Firebase (cópia em firestore.rules).
+- (v60, cache separacao-v60) Aba "Justificar": descontos e cupons cancelados que vêm do Avanço (Consulta de movimento + XML da NFC-e), com a compra (itens, desconto por item, forma de pagamento). A fiscal escolhe o motivo; fica gravado quem justificou. Pendentes ficam 7 dias na tela da fiscal.
+  Lista atualizada pela rotina do Claude: CX.sincronizarDescontos([...]) com o gerente logado (não mexe no que já foi justificado). Última atualização em config/caixaDescSync. O cartão do painel mostra também descontos de hoje e quantos estão sem justificativa.
+- Dados: coleções caixaCancel, caixaFech, caixaFotos, caixaDesc. Regras publicadas no Firebase em 18/12/2026 (cópia em firestore.rules).
 
 v58 (14/12/2026, cache separacao-v58) — prazo da Be Honest
 - Prazo padrão do Financeiro passa de 20 para 30 dias (o que vale é o configurado em "mudar prazo"; o padrão só entra se não houver configuração). Títulos que já existem não mudam.
