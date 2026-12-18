@@ -102,5 +102,20 @@ service cloud.firestore {
       allow create, delete: if gerente();
       allow update: if gerente() || (logado() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'recebidoPor', 'recebidoEm', 'conf', 'obs', 'semBoleto', 'boletoEm', 'boletoPor']));
     }
+
+    // Frente de caixa (caixa.js): qualquer aparelho com o app registra cancelamento e envia fechamento.
+    // Só o gerente corrige ou apaga (fica de auditoria). Fotos: 1 por documento, até ~1 MB.
+    match /caixaCancel/{id} {
+      allow read, create: if logado();
+      allow update, delete: if gerente();
+    }
+    match /caixaFech/{id} {
+      allow read, create: if logado();
+      allow update, delete: if gerente();
+    }
+    match /caixaFotos/{id} {
+      allow read, create: if logado();
+      allow update, delete: if gerente();
+    }
   }
 }

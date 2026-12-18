@@ -1,5 +1,13 @@
 APP DE SEPARAÇÃO DE PEDIDOS – PASSO A PASSO
 
+v59 (18/12/2026, cache separacao-v59) — Frente de caixa
+- Nova tela "Frente de caixa" na tela inicial (link direto .../#caixa). Código: caixa.js (carregado depois do notas.js). Entra com PIN próprio (tipo "caixa"; o gerente cadastra na própria tela).
+- Aba Cancelamentos: a fiscal registra PDV, operadora, item ou cupom inteiro, valor e o MOTIVO (lista fixa + "Outro" com explicação obrigatória). Grava quem registrou e a hora. Só o gerente apaga.
+- Aba Fechamentos: foto do cupom "Fechamento do Operador" (até 3 por caixa, comprimidas no celular), dinheiro contado e sangria final opcionais. Gerente marca "Conferi" ou apaga.
+- Gerente: aba "31 dias" e cartão "Cancelamentos hoje · ao vivo" no painel principal (logo abaixo dos 4 números).
+- Para a rotina do Claude (gerente logado): CX.resumoDia('aaaa-mm-dd') devolve total cancelado, por motivo, por operadora e os fechamentos; CX.foto(id) devolve a foto; CX.mostrarFotos(dia) mostra todas as fotos do dia numa tela só.
+- Dados: coleções caixaCancel, caixaFech, caixaFotos. PRECISA publicar as regras novas no Firebase (cópia em firestore.rules).
+
 v58 (14/12/2026, cache separacao-v58) — prazo da Be Honest
 - Prazo padrão do Financeiro passa de 20 para 30 dias (o que vale é o configurado em "mudar prazo"; o padrão só entra se não houver configuração). Títulos que já existem não mudam.
 
