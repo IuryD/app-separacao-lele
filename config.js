@@ -7,6 +7,14 @@ window.APP_CONFIG = {
   // Nome que aparece no topo do app
   nomeLoja: "Lelê Supermercados",
 
+  // Código da loja: vai junto com a função de cada funcionário (custom claims) e nas regras do Firebase.
+  loja: "lele",
+
+  // TROCA PARA LOGIN POR FUNCIONÁRIO (Etapa 1 da segurança):
+  // anonimo: true  = quem não entrou continua usando o app como antes (período de troca).
+  // anonimo: false = todo mundo precisa entrar com usuário e senha (depois que todos tiverem conta).
+  transicao: { anonimo: true },
+
   // E-mail(s) de quem pode LIBERAR pedidos (gerente).
   // Tem que ser o mesmo e-mail criado no Firebase > Authentication > Usuários
   // e o mesmo que está nas regras do Firestore.

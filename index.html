@@ -275,10 +275,13 @@ async function initStore(){
   try{
     await loadScript(FB + 'firebase-app-compat.js');
     await Promise.all([loadScript(FB + 'firebase-auth-compat.js'), loadScript(FB + 'firebase-firestore-compat.js')]);
-    firebase.initializeApp(CFG.firebase);
-    await ligarAppCheck();
+    // Teste no computador com o emulador do Firebase: http://127.0.0.1:5000/?emu=1 (não toca no banco de verdade)
+    S.emu = ['localhost', '127.0.0.1'].includes(location.hostname) && /[?&]emu=1/.test(location.search);
+    firebase.initializeApp(S.emu ? {...CFG.firebase, projectId: 'demo-separacao'} : CFG.firebase);
+    if (!S.emu) await ligarAppCheck();
     S.auth = firebase.auth();
     S.db = firebase.firestore();
+    if (S.emu){ S.auth.useEmulator('http://127.0.0.1:9099'); S.db.useEmulator('127.0.0.1', 8080); }
     try{ await S.db.enablePersistence({synchronizeTabs:true}); }catch(e){}
     // App escondido (tela apagada, minimizado, outra aba) por 2 minutos: desliga a conexão com o banco.
     // Celular em segundo plano reconecta toda hora e relê os dados; isso gastava a cota a noite inteira.
@@ -296,13 +299,31 @@ async function initStore(){
   let subs = [];
   S.auth.onAuthStateChanged(async u => {
     subs.forEach(f => f()); subs = [];
-    if (!u){ try{ await S.auth.signInAnonymously(); }catch(e){ toast('Não consegui entrar no servidor: ' + e.message, 'err'); } return; }
+    if (!u){
+      S.uid = null; S.role = ''; S.admin = false;
+      // Etapa 1 da segurança: cada funcionário entra com usuário e senha (equipe.js).
+      // Só durante a troca (config.js > transicao.anonimo = true) quem não entrou continua anônimo, como antes.
+      if (CFG.transicao && CFG.transicao.anonimo){ try{ await S.auth.signInAnonymously(); }catch(e){ toast('Não consegui entrar no servidor: ' + e.message, 'err'); } }
+      else { $('#modeBadge').textContent = 'Entrar'; if (window.EQ) EQ.mostrarLogin(); }
+      return;
+    }
+    // Troca terminada: celular que ainda estava anônimo sai e cai na tela "Entrar".
+    if (u.isAnonymous && !(CFG.transicao && CFG.transicao.anonimo)){ await S.auth.signOut(); return; }
     S.uid = u.uid;
-    S.admin = !u.isAnonymous && (CFG.gerentes || []).map(x=>x.toLowerCase()).includes((u.email||'').toLowerCase());
-    // A regra do Firebase só reconhece o gerente com o e-mail CONFIRMADO (sem isso, alguém de fora poderia criar uma conta com o e-mail do gerente).
-    S.emailOk = !!u.emailVerified;
-    $('#modeBadge').textContent = S.admin ? (S.emailOk ? 'Gerente ✓' : 'Gerente · confirmar e-mail') : 'Separador · entrar';
+    // Função vem do servidor (custom claims gravadas pela Cloud Function): gerente, separador, recebimento ou caixa.
+    let claims = {};
+    try{ claims = (await u.getIdTokenResult()).claims || {}; }catch(e){}
+    S.role = claims.loja === (CFG.loja || 'lele') ? (claims.role || '') : '';
+    S.nome = u.displayName || '';
+    // Gerente: função "gerente" (novo) ou, durante a troca, e-mail da lista (antigo).
+    const gerenteAntigo = !u.isAnonymous && (CFG.gerentes || []).map(x=>x.toLowerCase()).includes((u.email||'').toLowerCase());
+    S.admin = S.role === 'gerente' || (!S.role && gerenteAntigo);
+    // A regra do Firebase só reconhece o gerente antigo com o e-mail CONFIRMADO (sem isso, alguém de fora poderia criar uma conta com o e-mail do gerente).
+    S.emailOk = !!u.emailVerified || S.role === 'gerente';
+    const nomeRole = {gerente: 'Gerente', separador: 'Separador', recebimento: 'Recebimento', caixa: 'Caixa'}[S.role];
+    $('#modeBadge').textContent = S.admin ? (S.emailOk ? 'Gerente ✓' : 'Gerente · confirmar e-mail') : nomeRole ? nomeRole + ' · ' + (S.nome.split(' ')[0] || '') : 'Separador · entrar';
     if (S.admin && !S.emailOk) toast('Confirme o seu e-mail de gerente: toque em "Gerente · confirmar e-mail" no topo.', 'warn');
+    if (window.EQ) EQ.aoEntrar(u, claims);
     // Pedidos, liberações, de-para e fardos só são baixados quando a separação é usada (ou pelo gerente):
     // quem abre só Contagem, Validade, Perda ou Hortifruti não lê a tabela de-para inteira (economiza a cota do Firebase).
     S.sepOn = false;
@@ -363,10 +384,11 @@ $('#modeBadge').onclick = () => {
     return;
   }
   if (u && !u.isAnonymous){
-    confirmar('Conectado como ' + u.email + '. Sair do modo gerente?', 'Sair', async () => { await S.auth.signOut(); });
+    const quem = S.role && S.role !== 'gerente' ? (S.nome || 'funcionário') : u.email;
+    confirmar('Conectado como ' + quem + '. Sair deste celular?', 'Sair', async () => { await S.auth.signOut(); });
     return;
   }
-  modal(`<b>Entrar como gerente</b><p class="mut">Separadores não precisam entrar.</p>
+  modal(`<b>Entrar como gerente</b><p class="mut">Funcionários entram com usuário e senha na tela "Entrar".</p>
     <input id="lgE" type="email" placeholder="e-mail" autocomplete="username" style="width:100%;padding:12px;margin-bottom:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px">
     <input id="lgS" type="password" placeholder="senha" autocomplete="current-password" style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px">
     <div class="row" style="margin-top:12px;justify-content:flex-end"><button onclick="closeModal()">Cancelar</button><button class="pri" id="lgOk">Entrar</button></div>`);
@@ -1254,5 +1276,6 @@ checarCompartilhado();
 <script src="validade.js"></script>
 <script src="financeiro.js?v=57"></script>
 <script src="notas.js"></script>
+<script src="equipe.js"></script>
 </body>
 </html>

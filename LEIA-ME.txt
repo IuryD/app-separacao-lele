@@ -1,5 +1,20 @@
 APP DE SEPARAÇÃO DE PEDIDOS – PASSO A PASSO
 
+v59 (18/12/2026, projeto Segurança, branch "seguranca", cache separacao-v59) — ETAPA 1: login por funcionário
+- Cada funcionário tem a sua conta (usuário + senha), criada pelo gerente na tela nova "Equipe" (painel do gerente, ou .../#equipe).
+  Função: gerente, separador, recebimento ou caixa. Botões: Função, Nova senha, Desativar/Reativar.
+- Quem dá a função é o SERVIDOR (Cloud Functions em functions/index.js: equipeCriar, equipeAtualizar, gerenteInicial), gravada no login
+  (custom claims role + loja). O navegador não consegue se dar função sozinho.
+- Desativar = conta bloqueada + acesso revogado; o celular da pessoa é desconectado na hora (o app vigia equipe/{uid}).
+- Por baixo, o usuário "joao" vira o e-mail interno joao@lele.equipe.invalid (ninguém recebe; só serve de nome de login).
+- Gerente antigo (e-mail da lista) ganha a função "gerente" sozinho na primeira vez que abre o app (função gerenteInicial).
+- Nome de quem lançou (perda, contagem, validade) passa a ser o nome da conta; não pergunta mais o nome no celular.
+- TRANSIÇÃO: config.js > transicao.anonimo = true deixa quem não entrou usar o app como antes (anônimo). No dia da troca vira false.
+- firestore.rules: gerente() aceita a função "gerente" (novo) OU o e-mail da lista (antigo, sai na Etapa 3); coleções novas equipe e equipeLog (só o servidor grava).
+- Novos arquivos: equipe.js, functions/, firebase.json, .firebaserc, testes/ (testes no emulador: cd testes; npm install; npm test — precisa do Java 25).
+- Teste no computador sem tocar no banco: emulador ligado + abrir http://127.0.0.1:5000/?emu=1
+- PRECISA: plano Blaze no Firebase (Cloud Functions), deploy das functions, publicar as regras. NADA disso foi feito ainda: aguarda aprovação.
+
 v58 (14/12/2026, cache separacao-v58) — prazo da Be Honest
 - Prazo padrão do Financeiro passa de 20 para 30 dias (o que vale é o configurado em "mudar prazo"; o padrão só entra se não houver configuração). Títulos que já existem não mudam.
 
