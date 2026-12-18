@@ -1,34 +1,69 @@
 rules_version = '2';
 // Regras de segurança do banco (Firebase > Firestore Database > Regras).
-// TROQUE iury707@gmail.com pelo e-mail do gerente (o mesmo do config.js).
+// Etapa 3 da segurança (v61): tudo fechado por LOJA e FUNÇÃO, com campos, tipos e tamanhos conferidos.
+//
+// Quem é quem (vem do login, gravado pelas Cloud Functions — ver functions/index.js):
+//   request.auth.token.loja  = 'lele'
+//   request.auth.token.role  = gerente | separador | recebimento | caixa
+//
+// >>> TROCA PARA LOGIN POR FUNCIONÁRIO <<<
+// trocaAberta() = true: durante a troca, quem ainda usa o app anônimo continua com acesso de equipe
+// (sem custo, sem financeiro, sem apagar) e o gerente antigo (e-mail da lista) continua gerente.
+// No dia em que todos tiverem conta: trocar para false AQUI e em config.js (transicao.anonimo), publicar.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function logado()  { return request.auth != null; }
-    // Gerente = e-mail da lista E confirmado. Sem a confirmação, qualquer pessoa poderia criar uma conta
-    // com um e-mail da lista que ainda não esteja cadastrado e entrar como gerente.
-    // Etapa 1: gerente = função "gerente" da loja, gravada pela Cloud Function (custom claims).
-    // Durante a troca o gerente antigo (e-mail da lista, confirmado) continua valendo; sai na Etapa 3.
-    function gerente() {
-      return logado() && (
-        (request.auth.token.get('role', '') == 'gerente' && request.auth.token.get('loja', '') == 'lele')
-        || (request.auth.token.get('email_verified', false) == true
-            && request.auth.token.get('email', '').lower() in ['iury707@gmail.com', 'alessandro.segismundo1990@gmail.com'])
-      );
+    function trocaAberta() { return true; }
+
+    // ---------- Quem está pedindo ----------
+    function logado() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function daLoja() { return logado() && request.auth.token.get('loja', '') == 'lele'; }
+    function role() { return daLoja() ? request.auth.token.get('role', '') : ''; }
+    function anonTroca() {
+      return trocaAberta() && logado() && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+    // Gerente antigo (e-mail da lista, confirmado): só durante a troca.
+    function gerenteAntigo() {
+      return trocaAberta() && logado() && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '').lower() in ['iury707@gmail.com', 'alessandro.segismundo1990@gmail.com'];
+    }
+    function gerente() { return role() == 'gerente' || gerenteAntigo(); }
+    function funcionario() { return gerente() || role() in ['separador', 'recebimento', 'caixa'] || anonTroca(); }
+    function separa() { return gerente() || role() == 'separador' || anonTroca(); }
+    // Conta com função: o cadastro na equipe precisa estar ativo (desativado perde o acesso na hora).
+    // Vale para gravações (1 leitura a mais por gravação). Anônimo da troca e gerente antigo não têm cadastro.
+    function ativo() {
+      return role() == ''
+        || get(/databases/$(database)/documents/equipe/$(uid())).data.get('ativo', false) == true;
     }
 
-    // Sessão de PIN (Etapa 2): documento sessoesPin/{uid}, gravado só pela função pinConferir.
-    function sessaoPinDoc() { return get(/databases/$(database)/documents/sessoesPin/$(request.auth.uid)).data; }
+    // ---------- Conferência de campos ----------
+    function novo() { return request.resource.data; }
+    function soCampos(lista) { return novo().keys().hasOnly(lista); }
+    function mudou(lista) { return novo().diff(resource.data).affectedKeys().hasOnly(lista); }
+    function texto(v, max) { return v is string && v.size() <= max; }
+    function qtd(v) { return v is number && v > 0 && v <= 100000; }
+    function custoOk(v) { return v is number && (gerente() ? (v >= 0 && v < 1000000) : v == 0); }
+    function horaServidor() { return novo().criadoTs == request.time; }
+    // Funcionário apaga o próprio lançamento errado só nos primeiros 30 minutos.
+    function meuRecente() {
+      return resource.data.get('criadoPor', '') == uid()
+        && request.time < resource.data.get('criadoTs', timestamp.value(0)) + duration.value(30, 'm');
+    }
+
+    // ---------- Sessão de PIN (Etapa 2): sessoesPin/{uid}, gravado só pela função pinConferir ----------
+    function sessaoPinDoc() { return get(/databases/$(database)/documents/sessoesPin/$(uid())).data; }
     function sessaoPin(tipo) {
-      return logado() && exists(/databases/$(database)/documents/sessoesPin/$(request.auth.uid))
+      return logado() && exists(/databases/$(database)/documents/sessoesPin/$(uid()))
         && sessaoPinDoc().get(tipo, {}).get('ate', timestamp.value(0)) > request.time;
     }
     function nomePin(tipo) { return sessaoPinDoc()[tipo].nome; }
 
-    // Equipe (contas dos funcionários): só as Cloud Functions gravam.
-    // O gerente vê todos; cada funcionário vê só o próprio (o app usa para desconectar quem foi desativado).
-    match /equipe/{uid} {
-      allow read: if gerente() || (logado() && request.auth.uid == uid);
+    // =================== Equipe (Etapa 1) ===================
+    // Só as Cloud Functions gravam. Gerente vê todos; cada um vê o próprio (o app desconecta quem foi desativado).
+    match /equipe/{u} {
+      allow read: if gerente() || (logado() && uid() == u);
       allow write: if false;
     }
     match /equipeLog/{id} {
@@ -36,120 +71,163 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Pedidos: qualquer aparelho com o app lê e marca a separação.
-    // Só o gerente exclui.
+    // =================== Separação (Be Honest) ===================
+    // Pedido: gerente e separador. Separador cria (importar pick list) e marca a separação;
+    // não muda itens de lugar, não mexe em pedido liberado e não apaga.
     match /pedidos/{id} {
-      allow read, create, update: if logado();
+      allow read: if separa();
+      allow create: if gerente() || (separa() && ativo()
+        && soCampos(['id', 'picklist', 'loja', 'aba', 'codPdv', 'criadoEm', 'importadoEm', 'status', 'itens', 'criadoPor'])
+        && novo().id == id && texto(novo().loja, 80) && texto(novo().picklist, 80) && texto(novo().aba, 80)
+        && texto(novo().codPdv, 20) && texto(novo().criadoEm, 40) && texto(novo().importadoEm, 40)
+        && novo().status == 'separando' && novo().itens is list && novo().itens.size() <= 1000
+        && novo().criadoPor == uid());
+      allow update: if gerente() || (separa() && ativo()
+        && !exists(/databases/$(database)/documents/liberacoes/$(id))
+        && mudou(['itens', 'status', 'inicioEm', 'finalizadoEm'])
+        && novo().status in ['separando', 'aguardando']
+        && novo().itens is list && novo().itens.size() == resource.data.itens.size()
+        && texto(novo().get('inicioEm', ''), 40) && texto(novo().get('finalizadoEm', ''), 40));
       allow delete: if gerente();
     }
-
-    // Tabela de-para (EAN Be Honest -> produto Lelê): todos leem, só o gerente atualiza.
+    // De-para, fardos e liberações: a separação lê; só o gerente grava.
     match /depara2/{id} {
-      allow read: if logado();
+      allow read: if separa();
       allow write: if gerente();
     }
-
-    // Tamanho do fardo por produto e configurações (N da sugestão): todos leem, só o gerente altera.
     match /fardos/{id} {
-      allow read: if logado();
+      allow read: if separa();
       allow write: if gerente();
     }
-    // As listas antigas de PIN (pinsHorti, pinsNotas) ninguém lê mais (Etapa 2: PIN no servidor).
-    match /config/{id} {
-      allow read: if logado() && !(id in ['pinsHorti', 'pinsNotas']);
+    match /liberacoes/{id} {
+      allow read: if separa();
       allow write: if gerente();
     }
-
-    // Histórico do relatório do gerente: só o gerente.
+    // Relatório e financeiro: só o gerente.
     match /historico/{id} {
       allow read, write: if gerente();
     }
+    match /financeiro/{id} {
+      allow read, write: if gerente();
+    }
 
-    // Liberação: todos veem, só o gerente libera ou desfaz.
-    match /liberacoes/{id} {
-      allow read: if logado();
+    // =================== Configurações ===================
+    // geral (preços e descontos da Be Honest), custosHorti (custo do dia), notasSync...: só o gerente.
+    // A equipe lê só: separacao (nFardo), deparaVer e a lista da contagem.
+    // pinsHorti / pinsNotas (listas antigas de PIN): ninguém lê.
+    match /config/{id} {
+      allow read: if gerente() && !(id in ['pinsHorti', 'pinsNotas'])
+        || funcionario() && (id in ['separacao', 'deparaVer', 'contagemLista'] || id.matches('contagemLista_p[0-9]+'));
       allow write: if gerente();
     }
-  
 
-    // Perda e uso e consumo: qualquer aparelho com o app lanca e apaga enquanto pendente.
-    // So o gerente marca como lancado.
-    match /baixas/{id} {
-      allow read, create: if logado();
-      allow delete: if logado() && resource.data.status == 'pendente';
-      allow update: if gerente();
-    }
-
-    // Tabela de produtos do Avanco: todos leem, so o gerente importa.
+    // =================== Produtos ===================
+    // produtosLele = tabela COM custo (só gerente) · produtosBase = mesma tabela SEM custo (equipe).
     match /produtosLele/{id} {
-      allow read: if logado();
+      allow read, write: if gerente();
+    }
+    match /produtosBase/{id} {
+      allow read: if funcionario();
       allow write: if gerente();
     }
-  
 
-    // Contagem de estoque (itens defasados): qualquer aparelho com o app conta e corrige.
-    // So o gerente apaga. A lista fica em config/contagemLista (so o gerente troca).
-    match /contagem/{id} {
-      allow read, create, update: if logado();
-      allow delete: if gerente();
-    }
-
-    // Etapa 2: só grava quem tem sessão de PIN "horti" aberta pelo servidor (pinConferir),
-    // com o nome da sessão em "func" e o próprio uid em "criadoPor". Apaga: gerente ou quem pesou (com a sessão aberta).
-    match /hortiEntradas/{id} {
-      allow read: if logado();
-      allow create: if gerente()
-        || (sessaoPin('horti') && request.resource.data.func == nomePin('horti') && request.resource.data.criadoPor == request.auth.uid);
-      allow delete: if gerente() || (sessaoPin('horti') && resource.data.get('criadoPor', '') == request.auth.uid);
+    // =================== Perda e uso e consumo ===================
+    // Funcionário lança e vê só o que ele lançou (sem custo); apaga o próprio só nos primeiros 30 min.
+    // Gerente vê tudo, marca como lançado no Avanço e apaga.
+    match /baixas/{id} {
+      allow read: if gerente() || (funcionario() && resource.data.get('criadoPor', '') == uid());
+      allow create: if funcionario() && ativo()
+        && soCampos(['tipo', 'motivo', 'cod', 'ean', 'desc', 'un', 'qtd', 'custo', 'fora', 'func', 'criadoEm', 'status', 'criadoPor', 'criadoTs'])
+        && novo().tipo in ['PERDA', 'USO'] && novo().motivo in ['', 'VENCIDO', 'DANIFICADO']
+        && texto(novo().cod, 20) && texto(novo().ean, 20) && texto(novo().desc, 120) && texto(novo().un, 5)
+        && qtd(novo().qtd) && custoOk(novo().custo) && novo().fora is bool
+        && texto(novo().func, 40) && texto(novo().criadoEm, 40)
+        && novo().status == 'pendente' && novo().criadoPor == uid() && horaServidor();
       allow update: if gerente();
+      allow delete: if gerente() || (funcionario() && ativo() && resource.data.status == 'pendente' && meuRecente());
     }
 
-    // Validade (vencimento na gôndola): qualquer aparelho com o app anota e marca vendido/retirado.
-    // Só o gerente apaga. Separado de "baixas": aqui não se lança perda.
-    match /validade/{id} {
-      allow read, create, update: if logado();
+    // =================== Contagem de estoque ===================
+    // Equipe conta (documento por rodada + código). Só o gerente apaga ou troca a lista (config).
+    match /contagem/{id} {
+      allow read: if funcionario();
+      allow create, update: if gerente() || (funcionario() && ativo()
+        && soCampos(['r', 'c', 'q', 'f', 'func', 't', 'extra', 'd', 'ean', 'por'])
+        && texto(novo().r, 40) && texto(novo().c, 30) && id == novo().r + '_' + novo().c
+        && (novo().q == null || (novo().q is number && novo().q >= 0 && novo().q <= 1000000))
+        && (novo().f == null || (novo().f is number && novo().f > 0 && novo().f <= 10000))
+        && texto(novo().func, 40) && texto(novo().t, 40)
+        && texto(novo().get('d', ''), 120) && texto(novo().get('ean', ''), 20)
+        && novo().por == uid());
       allow delete: if gerente();
     }
 
-    // Etapa 2: os PINs ficam em "pinsSeguros" (sal + scrypt) e só as Cloud Functions leem e gravam.
-    // A coleção antiga "pins" é passada para o formato novo e apagada pela função pinMigrar.
+    // =================== Validade ===================
+    // Equipe anota (sem custo) e marca vendido/retirado. Só o gerente apaga.
+    match /validade/{id} {
+      allow read: if funcionario();
+      allow create: if funcionario() && ativo()
+        && soCampos(['cod', 'ean', 'desc', 'un', 'custo', 'venc', 'qtd', 'func', 'status', 'criadoEm', 'atualizadoEm', 'criadoPor'])
+        && texto(novo().cod, 20) && texto(novo().ean, 20) && texto(novo().desc, 120) && texto(novo().un, 5)
+        && custoOk(novo().custo) && novo().venc is string && novo().venc.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && qtd(novo().qtd) && texto(novo().func, 40) && novo().status == 'ativo'
+        && texto(novo().criadoEm, 40) && texto(novo().atualizadoEm, 40) && novo().criadoPor == uid();
+      allow update: if gerente() || (funcionario() && ativo()
+        && mudou(['qtd', 'func', 'atualizadoEm', 'status', 'fimEm', 'fimPor'])
+        && novo().status in ['ativo', 'vendido', 'retirado'] && qtd(novo().qtd) && texto(novo().func, 40)
+        && texto(novo().get('atualizadoEm', ''), 40) && texto(novo().get('fimEm', ''), 40) && texto(novo().get('fimPor', ''), 40));
+      allow delete: if gerente();
+    }
+
+    // =================== Recebimento do hortifruti ===================
+    // Etapa 2: só grava quem tem sessão de PIN "horti" aberta pelo servidor, no nome da sessão.
+    // Apaga: gerente, ou quem pesou (com a sessão aberta) nos primeiros 30 min.
+    match /hortiEntradas/{id} {
+      allow read: if funcionario();
+      allow create: if (gerente() || (funcionario() && ativo() && sessaoPin('horti') && novo().func == nomePin('horti')))
+        && soCampos(['cod', 'ean', 'desc', 'un', 'qtd', 'custo', 'func', 'criadoPor', 'criadoEm', 'criadoTs'])
+        && texto(novo().cod, 20) && texto(novo().ean, 20) && texto(novo().desc, 120) && texto(novo().un, 5)
+        && qtd(novo().qtd) && custoOk(novo().custo) && texto(novo().func, 40) && texto(novo().criadoEm, 40)
+        && novo().criadoPor == uid() && horaServidor();
+      allow update: if gerente();
+      allow delete: if gerente() || (funcionario() && ativo() && sessaoPin('horti') && meuRecente());
+    }
+
+    // =================== Notas que chegaram ===================
+    // A lista vem do Avanço: só o gerente cria, atualiza tudo ou apaga.
+    // Etapa 2: quem não é gerente precisa da sessão de PIN "notas" aberta pelo servidor.
+    // Confirmar chegada (com o próprio nome), desfazer (só quem recebeu) ou anotar o boleto (com o próprio nome).
+    match /notasEntrada/{id} {
+      allow read: if funcionario();
+      allow create, delete: if gerente();
+      allow update: if gerente() || (funcionario() && ativo() && sessaoPin('notas')
+        && mudou(['status', 'recebidoPor', 'recebidoUid', 'recebidoEm', 'conf', 'obs', 'semBoleto', 'boletoEm', 'boletoPor'])
+        && (
+          (resource.data.status == 'aguardando' && novo().status == 'chegou'
+            && novo().recebidoPor == nomePin('notas') && novo().recebidoUid == uid()
+            && novo().conf in ['ok', 'falta', 'avaria'] && texto(novo().obs, 300) && novo().semBoleto is bool
+            && texto(novo().recebidoEm, 40))
+          || (resource.data.status == 'chegou' && novo().status == 'aguardando'
+            && resource.data.recebidoPor == nomePin('notas'))
+          || (mudou(['semBoleto', 'boletoEm', 'boletoPor'])
+            && novo().semBoleto == false && novo().boletoPor == nomePin('notas') && texto(novo().boletoEm, 40))
+        ));
+    }
+
+    // =================== PINs (Etapa 2) ===================
+    // Ficam em "pinsSeguros" (sal + scrypt) e só as Cloud Functions leem e gravam.
     match /pins/{id} { allow read, write: if false; }
     match /pinsSeguros/{id} { allow read, write: if false; }
     match /pinTentativas/{id} { allow read, write: if false; }
-    // Sessão do PIN (aberta pelo servidor): cada aparelho só vê a sua; ninguém grava pelo app.
-    match /sessoesPin/{uid} {
-      allow read: if logado() && request.auth.uid == uid;
+    match /sessoesPin/{u} {
+      allow read: if logado() && uid() == u;
       allow write: if false;
     }
-    // Quem entrou com PIN (e quem errou): só o gerente vê.
     match /pinLog/{id} {
       allow read: if gerente();
       allow write: if false;
     }
 
-    // Financeiro (contas a receber da Be Honest: títulos e pagamentos): só o gerente.
-    match /financeiro/{id} {
-      allow read, write: if gerente();
-    }
-
-    // Notas que chegaram (recebimento de NF-e de fornecedor): qualquer aparelho com o app lê e marca
-    // a chegada (só os campos do recebimento). A lista vem do Avanço: só o gerente cria, atualiza tudo ou apaga.
-    match /notasEntrada/{id} {
-      allow read: if logado();
-      allow create, delete: if gerente();
-      // Etapa 2: quem não é gerente precisa da sessão de PIN "notas" aberta pelo servidor.
-      // Confirmar chegada (com o próprio nome), desfazer (só quem recebeu) ou anotar o boleto (com o próprio nome).
-      allow update: if gerente() || (sessaoPin('notas')
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'recebidoPor', 'recebidoUid', 'recebidoEm', 'conf', 'obs', 'semBoleto', 'boletoEm', 'boletoPor'])
-        && (
-          (resource.data.status == 'aguardando' && request.resource.data.status == 'chegou'
-            && request.resource.data.recebidoPor == nomePin('notas') && request.resource.data.recebidoUid == request.auth.uid
-            && request.resource.data.obs is string && request.resource.data.obs.size() <= 300)
-          || (resource.data.status == 'chegou' && request.resource.data.status == 'aguardando'
-            && resource.data.recebidoPor == nomePin('notas'))
-          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['semBoleto', 'boletoEm', 'boletoPor'])
-            && request.resource.data.semBoleto == false && request.resource.data.boletoPor == nomePin('notas'))
-        ));
-    }
+    // Qualquer coleção não listada acima: fechada (é o padrão do Firebase).
   }
 }

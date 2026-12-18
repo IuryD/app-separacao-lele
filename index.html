@@ -309,6 +309,9 @@ async function initStore(){
     }
     // Troca terminada: celular que ainda estava anônimo sai e cai na tela "Entrar".
     if (u.isAnonymous && !(CFG.transicao && CFG.transicao.anonimo)){ await S.auth.signOut(); return; }
+    // Trocou de conta com o app aberto: recarrega para cada tela abrir só o que a conta nova pode ver.
+    if (S.uidAnterior && S.uidAnterior !== u.uid){ location.reload(); return; }
+    S.uidAnterior = u.uid;
     S.uid = u.uid;
     // Função vem do servidor (custom claims gravadas pela Cloud Function): gerente, separador, recebimento ou caixa.
     let claims = {};
@@ -354,8 +357,12 @@ async function initStore(){
       }, () => {}));
     };
     if (S.admin || ['inicio','pedido','lote','relatorio'].includes(S.view) && !['#contagem','#validade','#baixas','#horti','#notas'].includes(location.hash)) S.ligarSep();
-    subs.push(S.db.collection('config').doc('geral').onSnapshot(d => {
+    // Etapa 3: config/geral tem preços e descontos da Be Honest = só gerente.
+    // A equipe lê config/separacao, que só tem o que a separação precisa (nFardo).
+    subs.push(S.db.collection('config').doc(S.admin ? 'geral' : 'separacao').onSnapshot(d => {
       S.cfg = Object.assign({nFardo: 2, descPadrao: 12, precos: {}, descLoja: {}}, d.exists ? d.data() : {}); render();
+      // gerente mantém config/separacao igual ao config/geral
+      if (S.admin && d.exists && d.data().nFardo !== undefined && S.cfgSep !== d.data().nFardo){ S.cfgSep = d.data().nFardo; fsDoc('config', 'separacao').set({nFardo: d.data().nFardo}).catch(() => {}); }
     }, () => {}));
     if (S.admin) subs.push(S.db.collection('historico').onSnapshot(snap => {
       S.hist = new Map(snap.docs.map(d => [d.id, d.data()])); render();
@@ -439,7 +446,8 @@ async function importarArquivo(f){
       for (const p of novos){
         S.pedidos.set(p.id, p);
         if (S.mode === 'db'){
-          try{ await fsDoc('pedidos', p.id).set(p); }catch(e){ toast('Erro ao salvar '+p.loja+': '+(e.code||e.message), 'err'); }
+          p.criadoPor = S.uid || '';
+          try{ await fsDoc('pedidos', p.id).set(p); }catch(e){ toast('Erro ao salvar '+p.loja+': '+(e.code === 'permission-denied' && S.pedidos.has(p.id) ? 'só o gerente importa de novo um pedido que já existe' : (e.code||e.message)), 'err'); }
         }
       }
       if (S.mode !== 'db') saveLocal();

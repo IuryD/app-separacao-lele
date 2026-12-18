@@ -112,7 +112,9 @@
     const agora = new Date().toISOString();
     // mesmo produto e mesma data já na lista: atualiza a quantidade em vez de duplicar
     const ja = ativos().find(i => i.venc === venc && ((p.cod && i.cod === p.cod) || (!p.cod && i.desc === p.desc)));
-    const rec = {cod: p.cod, ean: p.ean, desc: p.desc, un: p.un, custo: p.custo || 0, venc, qtd: q, func, status: 'ativo', criadoEm: ja ? ja.criadoEm : agora, atualizadoEm: agora};
+    // Etapa 3: custo só o gerente grava (em anotação existente, mantém o que já estava); criadoPor = quem anotou primeiro
+    const rec = {cod: p.cod || '', ean: p.ean || '', desc: String(p.desc || '').slice(0, 120), un: p.un || 'UN', custo: ja ? (ja.custo || 0) : (S.admin ? (p.custo || 0) : 0), venc, qtd: q, func: String(func).slice(0, 40), status: 'ativo', criadoEm: ja ? ja.criadoEm : agora, atualizadoEm: agora,
+      ...(ja ? (ja.criadoPor ? {criadoPor: ja.criadoPor} : {}) : {criadoPor: S.uid || ''})};
     const ref = ja ? S.db.collection('validade').doc(ja.id) : S.db.collection('validade').doc();
     ref.set(rec).then(() => {}).catch(e => toast('Não salvou: ' + (e.code || e.message), 'err'));
     VD.itens.set(ref.id, {id: ref.id, ...rec});
@@ -126,7 +128,7 @@
     const i = VD.itens.get(id); if (!i) return;
     const func = quem(); if (!func) return;
     const agora = new Date().toISOString();
-    const fim = {status, fimEm: agora, fimPor: func};
+    const fim = {status, fimEm: agora, fimPor: String(func).slice(0, 40)};
     S.db.collection('validade').doc(id).update(fim).catch(e => toast('Não salvou: ' + (e.code || e.message), 'err'));
     VD.itens.set(id, {...i, ...fim});
     desenharTopo(); desenharLista();

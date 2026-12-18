@@ -1,5 +1,25 @@
 APP DE SEPARAÇÃO DE PEDIDOS – PASSO A PASSO
 
+v61 (18/12/2026, projeto Segurança, branch "seguranca", cache separacao-v61) — ETAPA 3: regras do banco fechadas
+- Toda regra confere a LOJA (lele) e a FUNÇÃO de quem pede. Conta de outra loja, conta sem função e quem não entrou: não leem nem gravam nada.
+- Custo é só do gerente: produtosLele (tabela com custo) e config/geral (preços Be Honest), config/custosHorti, financeiro, histórico.
+  A equipe usa produtosBase = a mesma tabela SEM custo. O celular do gerente cria/atualiza produtosBase sozinho quando abre Perda/Validade
+  depois de importar a tabela (não precisa fazer nada). Celular de funcionário apaga a cópia com custo que tinha guardada.
+- Perda e uso e consumo: funcionário lança com custo 0 (o painel do gerente completa pela tabela) e só vê os próprios lançamentos.
+  Apaga o próprio lançamento só nos primeiros 30 min (hora do servidor). Depois disso, só o gerente.
+- Separação: só gerente e separador. Separador importa pick list nova e marca itens; não mexe em pedido já liberado,
+  não acrescenta item, não muda loja/picklist e não apaga. Reimportar um pedido que já existe: só o gerente.
+  Nº do fardo para a equipe fica em config/separacao (o gerente atualiza sozinho ao abrir o app).
+- Contagem, validade, hortifruti, notas: só os campos que o app usa, com tipo e tamanho máximo, no nome de quem está logado.
+  Funcionário DESATIVADO não grava mais nada (a regra confere equipe/{uid}.ativo).
+- Apagar: só gerente (exceção: o próprio lançamento recente de perda e hortifruti).
+- TROCA: no topo de firestore.rules, trocaAberta() = true deixa o celular anônimo trabalhar como equipe (sem custo, sem apagar)
+  e o gerente antigo (e-mail da lista) continua gerente. No dia em que todos tiverem conta: trocar para false nas regras e
+  transicao.anonimo = false no config.js, e publicar os dois.
+- Ponto de atenção (não mudou): a lista da Contagem (config/contagemLista) ainda leva o estoque do sistema; quem conta consegue ver.
+- Testes: testes/etapa3.test.mjs (9 testes, nos dois modos: durante e depois da troca). Total 20 testes passando.
+- ORDEM PARA PUBLICAR: depois das etapas 1 e 2; primeiro o app (merge), gerente abre Perda uma vez (cria produtosBase), depois as regras.
+
 v60 (18/12/2026, projeto Segurança, branch "seguranca", cache separacao-v60) — ETAPA 2: PIN conferido no servidor
 - O celular não lê mais nenhum PIN. Quem confere é a Cloud Function pinConferir (functions/pins.js).
 - 5 PINs errados seguidos = bloqueio de 15 minutos (por conta e por aparelho; 20 erros pela mesma rede). Fica registrado quem entrou e quem errou (coleção pinLog, só gerente vê).

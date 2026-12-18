@@ -167,31 +167,54 @@
   }
 
   /* ---------- Tabela de produtos do Avanço (coleção produtosLele, em pedaços de texto) ---------- */
+  // Etapa 3 da segurança: o custo é só do gerente.
+  // produtosLele = tabela COM custo (só gerente) · produtosBase = mesma tabela SEM custo (equipe).
+  const colProd = () => S.admin ? 'produtosLele' : 'produtosBase';
+  // Grava produtosBase = linhas da tabela sem o 5º campo (custo). Só roda se a versão mudou.
+  async function sincronizarBase(txt, em){
+    if (BX.baseOk === em) return;
+    const mb = await S.db.collection('produtosBase').doc('meta').get();
+    if (mb.exists && mb.data().em === em){ BX.baseOk = em; return; }
+    const linhas = txt.split('\n').filter(Boolean).map(l => l.split('|').slice(0, 4).join('|'));
+    const old = await S.db.collection('produtosBase').get();
+    const b = S.db.batch(); old.docs.forEach(d => b.delete(d.ref));
+    for (let i = 0; i * 4000 < linhas.length; i++) b.set(S.db.collection('produtosBase').doc('p' + i), {txt: linhas.slice(i * 4000, (i + 1) * 4000).join('\n'), em});
+    b.set(S.db.collection('produtosBase').doc('meta'), {em, n: linhas.length});
+    await b.commit();
+    BX.baseOk = em;
+  }
+  const ckTxt = () => S.admin ? 'bx.prodTxt' : 'bx.baseTxt', ckEm = () => S.admin ? 'bx.prodEm' : 'bx.baseEm';
   async function carregarProdutos(forcar){
-    assinarCustosHorti();
+    if (S.admin) assinarCustosHorti();
+    // celular que deixou de ser do gerente: apaga a cópia com custo
+    if (!S.admin){ try{ localStorage.removeItem('bx.prodTxt'); localStorage.removeItem('bx.prodEm'); }catch(e){} }
+    if (BX.prods && BX.prodCol !== colProd()) forcar = true;
     if (BX.prods && !forcar){
       // Já carregada: de minuto em minuto confere se o gerente importou uma tabela nova
       if (S.db && Date.now() - (BX.prodChk || 0) > 60000){
         BX.prodChk = Date.now();
-        try{ const mt = await S.db.collection('produtosLele').doc('meta').get(); const e2 = mt.exists ? mt.data().em : '';
+        try{ const mt = await S.db.collection(colProd()).doc('meta').get(); const e2 = mt.exists ? mt.data().em : '';
           if (e2 && e2 !== BX.prodEm){ BX.prods = null; return carregarProdutos(true); } }catch(e){}
       }
       return;
     }
-    BX.prods = []; BX.porEan.clear(); BX.porCod.clear(); BX.porDesc.clear();
+    BX.prods = []; BX.porEan.clear(); BX.porCod.clear(); BX.porDesc.clear(); BX.prodCol = colProd();
     RAPIDOS.forEach(p => { BX.porCod.set(p.cod, p); });
     if (!S.db) return;
     try{
       // Cópia no aparelho: só baixa de novo quando o gerente importar outra tabela
       let txt = '';
-      const meta = await S.db.collection('produtosLele').doc('meta').get();
+      const col = colProd();
+      const meta = await S.db.collection(col).doc('meta').get();
       const em = meta.exists ? meta.data().em : ''; BX.prodEm = em; BX.prodChk = Date.now();
-      try{ if (em && localStorage.getItem('bx.prodEm') === em) txt = localStorage.getItem('bx.prodTxt') || ''; }catch(e){}
+      try{ if (em && localStorage.getItem(ckEm()) === em) txt = localStorage.getItem(ckTxt()) || ''; }catch(e){}
       if (!txt){
-        const snap = await S.db.collection('produtosLele').get();
+        const snap = await S.db.collection(col).get();
         txt = snap.docs.filter(d => d.id !== 'meta').sort((a, b) => a.id.localeCompare(b.id, undefined, {numeric: true})).map(d => d.data().txt || '').join('\n');
-        try{ localStorage.setItem('bx.prodTxt', txt); localStorage.setItem('bx.prodEm', em); }catch(e){}
+        try{ localStorage.setItem(ckTxt(), txt); localStorage.setItem(ckEm(), em); }catch(e){}
       }
+      // Gerente: mantém a cópia sem custo (produtosBase) igual à tabela atual
+      if (S.admin && em && txt) sincronizarBase(txt, em).catch(e => console.warn('produtosBase', e));
       [txt].forEach(t => {
         t.split('\n').forEach(l => {
           if (!l) return;
@@ -270,7 +293,10 @@
   /* ---------- Baixas pendentes ---------- */
   function assinar(){
     if (BX.sub || !S.db) return;
-    BX.sub = true; BX.sub = S.db.collection('baixas').where('status', '==', 'pendente').onSnapshot(snap => {
+    // Etapa 3: funcionário só lê os próprios lançamentos (o gerente vê todos, com o custo)
+    let q = S.db.collection('baixas').where('status', '==', 'pendente');
+    if (!S.admin) q = q.where('criadoPor', '==', S.uid || '-');
+    BX.sub = true; BX.sub = q.onSnapshot(snap => {
       BX.pend = new Map(snap.docs.map(d => [d.id, {id: d.id, ...d.data()}]));
       religarFora();
       if (S.view === 'baixas') renderLista();
@@ -352,7 +378,9 @@
     const doc = {
       tipo: BX.tipo, motivo: BX.tipo === 'PERDA' ? BX.motivo : '',
       cod: p.cod || '', ean: p.ean || '', desc: p.novo ? desc : (p.desc || desc), un: p.un || 'UN', qtd: +qtd.toFixed(3),
-      custo: p.custo || 0, fora: !!p.novo, func: BX.func, criadoEm: new Date().toISOString(), status: 'pendente'
+      // custo: só o gerente grava; o da equipe vai 0 e o painel do gerente completa pela tabela
+      custo: S.admin ? (p.custo || 0) : 0, fora: !!p.novo, func: String(BX.func).slice(0, 40), criadoEm: new Date().toISOString(), status: 'pendente',
+      criadoPor: S.uid || '', ...(S.db ? {criadoTs: firebase.firestore.FieldValue.serverTimestamp()} : {})
     };
     const btn = $('#bxSalvar'); if (btn) btn.disabled = true;
     try{
@@ -610,7 +638,7 @@
     if (p.un !== 'KG' && qtd % 1){ toast('Este produto é por unidade/bandeja: use número inteiro.', 'err'); return; }
     const btn = $('#hzSalvar'); if (btn) btn.disabled = true;
     try{
-      await S.db.collection('hortiEntradas').add({cod: p.cod || '', ean: p.ean || '', desc: p.desc, un: p.un || 'KG', qtd: +qtd.toFixed(3), custo: p.custo || 0, func: quem(), criadoPor: S.uid || '', criadoEm: new Date().toISOString()});
+      await S.db.collection('hortiEntradas').add({cod: p.cod || '', ean: p.ean || '', desc: p.desc, un: p.un || 'KG', qtd: +qtd.toFixed(3), custo: S.admin ? (p.custo || 0) : 0, func: quem(), criadoPor: S.uid || '', criadoEm: new Date().toISOString(), criadoTs: firebase.firestore.FieldValue.serverTimestamp()});
       toast('Pesagem salva: ' + p.desc + ' · ' + fq(qtd, p.un), 'ok'); HZ.prod = null; render();
     }catch(e){
       // sessão do PIN venceu no servidor: pede o PIN de novo

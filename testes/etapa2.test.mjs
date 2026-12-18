@@ -9,7 +9,7 @@ import {getFirestore as adminDb} from 'firebase-admin/firestore';
 import {initializeApp, deleteApp} from 'firebase/app';
 import {getAuth, connectAuthEmulator, signInWithEmailAndPassword, signInAnonymously} from 'firebase/auth';
 import {getFunctions, connectFunctionsEmulator, httpsCallable} from 'firebase/functions';
-import {getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, collection, getDocs} from 'firebase/firestore';
+import {getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, collection, getDocs, serverTimestamp} from 'firebase/firestore';
 
 const PROJ = 'demo-separacao';
 process.env.FIREBASE_AUTH_EMULATOR_HOST ||= '127.0.0.1:9099';
@@ -79,7 +79,7 @@ test('cadastro: só gerente; PIN repetido recusado', async () => {
 
 test('hortifruti: sem sessão não grava; com PIN grava só com o próprio nome', async () => {
   const a = await anonimo();
-  const reg = func => ({desc: 'TOMATE', qtd: 10, un: 'KG', func, criadoPor: a.auth.currentUser.uid, criadoEm: new Date().toISOString()});
+  const reg = func => ({cod: '209', ean: '', desc: 'TOMATE', qtd: 10, un: 'KG', custo: 0, func, criadoPor: a.auth.currentUser.uid, criadoEm: new Date().toISOString(), criadoTs: serverTimestamp()});
   await falha(addDoc(collection(a.db, 'hortiEntradas'), reg('Zé')), 'permission-denied');
   const s = await a.fn('pinConferir')({tipo: 'horti', pin: '1234', aparelho: 'ap-1'});
   assert.equal(s.nome, 'Zé');

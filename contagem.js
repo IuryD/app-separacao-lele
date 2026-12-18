@@ -327,8 +327,8 @@
   }
   function gravar(c, q, f){
     const func = quem(); if (!func) return false;
-    const rec = {r: rid(), c, q: q == null ? null : +(+q).toFixed(3), f: f || CT.fat[c] || null, func, t: new Date().toISOString()};
-    indice(); if (!CT.idx.has(c)){ const it = (CT.atual && CT.atual.c === c) ? CT.atual : (CT.cont.get(c) || {}); rec.extra = true; rec.d = it.d || ''; rec.ean = it.ean || ''; }
+    const rec = {r: rid(), c, q: q == null ? null : +(+q).toFixed(3), f: f || CT.fat[c] || null, func: String(func).slice(0, 40), t: new Date().toISOString(), por: S.uid || ''};
+    indice(); if (!CT.idx.has(c)){ const it = (CT.atual && CT.atual.c === c) ? CT.atual : (CT.cont.get(c) || {}); rec.extra = true; rec.d = String(it.d || '').slice(0, 120); rec.ean = it.ean || ''; }
     if (f) { CT.fat[c] = f; lsSet('ct.fat', CT.fat); }
     CT.cont.set(c, rec); subir(c, rec);
     return true;
