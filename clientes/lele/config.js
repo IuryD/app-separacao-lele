@@ -19,7 +19,7 @@ window.APP_CONFIG = {
   },
 
   // Partes do app ligadas para este cliente (false = some do menu)
-  modulos: { separacao: true, financeiro: true, baixas: true, horti: true, notas: true, contagem: true, validade: true },
+  modulos: { separacao: true, financeiro: true, baixas: true, horti: true, notas: true, contagem: true, validade: true, caixa: true },
 
   // Financeiro: até esta data as vendas entraram pelas NFs (carga única); pedido liberado até ela não gera título.
   financeiro: { desde: "2026-12-04" },

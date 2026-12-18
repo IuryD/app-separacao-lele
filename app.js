@@ -21,7 +21,7 @@ const normEan = e => String(e ?? '').trim().replace(/^0+/, '');
    pode proibir qualquer script embutido na página.
    Ações "BX.apagar" etc. chamam o método do módulo (só os módulos da lista). */
 const ON = {};
-const MODULOS = ['BX', 'HZ', 'CT', 'VD', 'NT', 'FIN', 'EQ'];
+const MODULOS = ['BX', 'HZ', 'CT', 'VD', 'NT', 'FIN', 'EQ', 'CX'];
 function acaoDe(nome){
   if (Object.prototype.hasOwnProperty.call(ON, nome)) return ON[nome];
   const [m, f] = String(nome).split('.');
@@ -151,7 +151,7 @@ async function flush(id){
 const CFG = window.APP_CONFIG || {firebase:{}, gerentes:[]};
 // Etapa 6 (cliente fora do código): textos e partes do app de cada cliente vêm do config.js da pasta do cliente.
 //   textos.loja = nome curto da loja ("Lelê") · textos.cliente = quem compra pela separação ("Be Honest") · textos.erp = sistema da loja ("Avanço")
-//   modulos.<nome> = false desliga a parte (separacao, financeiro, baixas, horti, notas, contagem, validade)
+//   modulos.<nome> = false desliga a parte (separacao, financeiro, baixas, horti, notas, contagem, validade, caixa)
 const TX = Object.assign({loja: CFG.nomeLoja || 'loja', cliente: 'cliente', erp: 'sistema'}, CFG.textos || {});
 const modOn = m => !(CFG.modulos && CFG.modulos[m] === false);
 // App Check: o Firebase só atende pedidos que vêm deste site (bloqueia scripts de fora).
@@ -853,7 +853,7 @@ function faltasText(p){
 }
 
 /* ===================== Telas ===================== */
-const MOD_VIEW = {inicio: 'separacao', pedido: 'separacao', lote: 'separacao', relatorio: 'separacao', baixas: 'baixas', horti: 'horti', notas: 'notas', contagem: 'contagem', validade: 'validade', financeiro: 'financeiro'};
+const MOD_VIEW = {inicio: 'separacao', pedido: 'separacao', lote: 'separacao', relatorio: 'separacao', baixas: 'baixas', horti: 'horti', notas: 'notas', contagem: 'contagem', validade: 'validade', financeiro: 'financeiro', caixa: 'caixa'};
 function go(view, cur=null){ if (MOD_VIEW[view] && !modOn(MOD_VIEW[view])){ view = 'menu'; cur = null; } S.view = view; S.cur = cur; S.filtro = 'pend'; render(); window.scrollTo(0,0); if (view==='pedido') setTimeout(()=>$('#scanIn')?.focus(), 50); }
 $('#back').onclick = () => go('inicio');
 

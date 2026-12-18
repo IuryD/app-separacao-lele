@@ -21,7 +21,7 @@ const crypto = require('node:crypto');
 
 module.exports = ({LOJA, opts, exigirGerente, texto}) => {
   const db = () => getFirestore();
-  const TIPOS = ['horti', 'notas'];
+  const TIPOS = ['horti', 'notas', 'caixa'];
   const SESSAO_MS = 12 * 3600e3;
   const BLOQUEIO_MS = 15 * 60e3;
   const MAX_ERROS = 5, MAX_ERROS_REDE = 20;
@@ -152,7 +152,7 @@ module.exports = ({LOJA, opts, exigirGerente, texto}) => {
     return {copiados: n};
   });
 
-  // Passa os PINs antigos (coleção "pins" e listas config/pinsHorti, config/pinsNotas) para o formato novo.
+  // Passa os PINs antigos (coleção "pins" e listas config/pinsHorti, config/pinsNotas, config/pinsCaixa) para o formato novo.
   // O hash antigo não tinha sal: com 10 mil combinações o servidor acha o PIN original e grava do jeito seguro.
   const pinMigrar = onCall(opts(), async req => {
     const g = exigirGerente(req);
@@ -162,7 +162,7 @@ module.exports = ({LOJA, opts, exigirGerente, texto}) => {
     const antigos = [];   // {tipo, nome, hash, apagar: ref}
     const col = await db().collection('pins').get();
     for (const d of col.docs){ const x = d.data(); const tipo = x.tipo || d.id.split('_')[0]; antigos.push({tipo, nome: x.nome || '', hash: d.id.slice(tipo.length + 1), ref: d.ref}); }
-    for (const [tipo, doc] of [['horti', 'pinsHorti'], ['notas', 'pinsNotas']]){
+    for (const [tipo, doc] of [['horti', 'pinsHorti'], ['notas', 'pinsNotas'], ['caixa', 'pinsCaixa']]){
       const s = await db().collection('config').doc(doc).get();
       ((s.exists && s.data().lista) || []).forEach(p => antigos.push({tipo, nome: p.nome || '', hash: p.hash}));
     }
@@ -179,6 +179,7 @@ module.exports = ({LOJA, opts, exigirGerente, texto}) => {
     col.docs.forEach(d => b.delete(d.ref));
     b.set(db().collection('config').doc('pinsHorti'), {lista: []});
     b.set(db().collection('config').doc('pinsNotas'), {lista: []});
+    b.set(db().collection('config').doc('pinsCaixa'), {lista: []});
     await b.commit();
     return {migrados, ignorados};
   });

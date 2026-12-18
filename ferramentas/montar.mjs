@@ -24,7 +24,7 @@ if (!/^[a-z0-9]{2,20}$/.test(cli.loja)) sair('cliente.json > loja: só letras mi
 const emails = l => (Array.isArray(l) ? l : []).map(e => String(e).trim().toLowerCase()).filter(e => /^[^\s@'"\\]+@[^\s@'"\\]+$/.test(e));
 
 // Código do app (igual para todos os clientes)
-const APP = ['index.html', 'app.js', 'pins.js', 'baixas.js', 'contagem.js', 'validade.js', 'financeiro.js', 'notas.js', 'equipe.js', 'sw.js'];
+const APP = ['index.html', 'app.js', 'pins.js', 'baixas.js', 'contagem.js', 'validade.js', 'financeiro.js', 'notas.js', 'equipe.js', 'caixa.js', 'sw.js'];
 // Arquivos que todo cliente precisa ter na sua pasta
 const DO_CLIENTE = ['config.js', 'manifest.json', 'logo.png', 'logo-branca.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 for (const f of DO_CLIENTE) if (!fs.existsSync(path.join(pasta, f))) sair('falta clientes/' + nome + '/' + f);

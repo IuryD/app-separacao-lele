@@ -1,5 +1,18 @@
 APP DE SEPARAÇÃO DE PEDIDOS – PASSO A PASSO
 
+v64 (18/12/2026, projeto Segurança, branch "seguranca", cache separacao-v64) — Frente de caixa trazida para o modelo seguro
+- A Frente de caixa (caixa.js, v59/v60 da main) entrou na branch seguranca (merge da main).
+- Botões sem onclick (data-on="CX.metodo"), para funcionar com a CSP da etapa 4. Ação nova: módulo CX liberado em app.js.
+- PIN da frente de caixa (tipo "caixa") passa a ser conferido no servidor, como horti e notas: functions/pins.js aceita o tipo
+  "caixa" e o pinMigrar também migra config/pinsCaixa. Sessão de 12 h (sessoesPin) exigida pelas regras.
+- Regras (firestore.rules): caixaCancel, caixaFech, caixaFotos e caixaDesc no modelo por loja e função.
+  Equipe lê; quem não é gerente grava só com a sessão de PIN "caixa" e no nome dela; só o gerente corrige ou apaga.
+  caixaDesc: só o gerente cria/atualiza (rotina do Avanço, CX.sincronizarDescontos); a fiscal só preenche motivo/obs/quem/quando.
+  config/pinsCaixa: ninguém lê.  Parte da frente de caixa pode ser desligada por cliente: config.js > modulos.caixa.
+- Testes: novo teste da frente de caixa em testes/etapa3.test.mjs (não rodado aqui: o emulador não baixou; rodar cd testes && npm test).
+- Por que: as regras da seguranca publicadas no Firebase não tinham as coleções da frente de caixa (permission-denied na aba
+  Justificar e na rotina de descontos de hora em hora).
+
 v63 (18/12/2026, projeto Segurança, branch "seguranca", cache separacao-v63) — ETAPA 6: pronto para vários clientes (opção A)
 - Cada cliente = um projeto Firebase próprio. Tudo que é do Lelê saiu do código e foi para clientes/lele/ (ver clientes/LEIA-ME.txt):
   config.js, logos (agora logo.png e logo-branca.png), ícones, manifest.json, cliente.json (projeto, loja, gerentes) e migracao.js.
@@ -105,6 +118,16 @@ v59 (18/12/2026, projeto Segurança, branch "seguranca", cache separacao-v59) �
 - Novos arquivos: equipe.js, functions/, firebase.json, .firebaserc, testes/ (testes no emulador: cd testes; npm install; npm test — precisa do Java 25).
 - Teste no computador sem tocar no banco: emulador ligado + abrir http://127.0.0.1:5000/?emu=1
 - PRECISA: plano Blaze no Firebase (Cloud Functions), deploy das functions, publicar as regras. NADA disso foi feito ainda: aguarda aprovação.
+
+v59 (18/12/2026, cache separacao-v59) — Frente de caixa
+- Nova tela "Frente de caixa" na tela inicial (link direto .../#caixa). Código: caixa.js (carregado depois do notas.js). Entra com PIN próprio (tipo "caixa"; o gerente cadastra na própria tela).
+- Aba Cancelamentos: a fiscal registra PDV, operadora, item ou cupom inteiro, valor e o MOTIVO (lista fixa + "Outro" com explicação obrigatória). Grava quem registrou e a hora. Só o gerente apaga.
+- Aba Fechamentos: foto do cupom "Fechamento do Operador" (até 3 por caixa, comprimidas no celular), dinheiro contado e sangria final opcionais. Gerente marca "Conferi" ou apaga.
+- Gerente: aba "31 dias" e cartão "Cancelamentos hoje · ao vivo" no painel principal (logo abaixo dos 4 números).
+- Para a rotina do Claude (gerente logado): CX.resumoDia('aaaa-mm-dd') devolve total cancelado, por motivo, por operadora e os fechamentos; CX.foto(id) devolve a foto; CX.mostrarFotos(dia) mostra todas as fotos do dia numa tela só.
+- (v60, cache separacao-v60) Aba "Justificar": descontos e cupons cancelados que vêm do Avanço (Consulta de movimento + XML da NFC-e), com a compra (itens, desconto por item, forma de pagamento). A fiscal escolhe o motivo; fica gravado quem justificou. Pendentes ficam 7 dias na tela da fiscal.
+  Lista atualizada pela rotina do Claude: CX.sincronizarDescontos([...]) com o gerente logado (não mexe no que já foi justificado). Última atualização em config/caixaDescSync. O cartão do painel mostra também descontos de hoje e quantos estão sem justificativa.
+- Dados: coleções caixaCancel, caixaFech, caixaFotos, caixaDesc. Regras publicadas no Firebase em 18/12/2026 (cópia em firestore.rules).
 
 v58 (14/12/2026, cache separacao-v58) — prazo da Be Honest
 - Prazo padrão do Financeiro passa de 20 para 30 dias (o que vale é o configurado em "mudar prazo"; o padrão só entra se não houver configuração). Títulos que já existem não mudam.

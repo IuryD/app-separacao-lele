@@ -117,9 +117,9 @@ service cloud.firestore {
     // geral (preços e descontos da Be Honest), custosHorti (custo do dia), notasSync...: só o gerente.
     // A equipe lê só: separacao (nFardo), deparaVer, a lista da contagem, rapidos (botões sem custo) e marcasExtra.
     // rapidosCusto (custo dos botões rápidos) é só do gerente.
-    // pinsHorti / pinsNotas (listas antigas de PIN): ninguém lê.
+    // pinsHorti / pinsNotas / pinsCaixa (listas antigas de PIN): ninguém lê.
     match /config/{id} {
-      allow read: if gerente() && !(id in ['pinsHorti', 'pinsNotas'])
+      allow read: if gerente() && !(id in ['pinsHorti', 'pinsNotas', 'pinsCaixa'])
         || funcionario() && (id in ['separacao', 'deparaVer', 'contagemLista', 'rapidos', 'marcasExtra'] || id.matches('contagemLista_p[0-9]+'));
       allow write: if gerente();
     }
@@ -218,33 +218,36 @@ service cloud.firestore {
     }
 
     // =================== Frente de caixa (caixa.js) ===================
+    // Quem não é gerente precisa da sessão de PIN "caixa" aberta pelo servidor e grava no nome da sessão.
     // Cancelamento, fechamento e fotos: a equipe registra e lê; só o gerente corrige ou apaga (fica de auditoria).
     // Fotos: 1 por documento, até ~1 MB (o limite do próprio Firestore).
+    function caixaPin() { return funcionario() && ativo() && sessaoPin('caixa'); }
     match /caixaCancel/{id} {
       allow read: if funcionario();
-      allow create: if funcionario() && ativo();
+      allow create: if gerente() || (caixaPin() && novo().get('registradoPor', '') == nomePin('caixa'));
       allow update, delete: if gerente();
     }
     match /caixaFech/{id} {
       allow read: if funcionario();
-      allow create: if funcionario() && ativo();
+      allow create: if gerente() || (caixaPin() && novo().get('enviadoPor', '') == nomePin('caixa')
+        && novo().get('conferido', false) == false);
       allow update, delete: if gerente();
     }
     match /caixaFotos/{id} {
       allow read: if funcionario();
-      allow create: if funcionario() && ativo();
+      allow create: if gerente() || caixaPin();
       allow update, delete: if gerente();
     }
     // Descontos e cupons cancelados no PDV (vêm do Avanço pela rotina de hora em hora, logada como gerente):
-    // só o gerente cria, atualiza tudo ou apaga; a fiscal só preenche a justificativa (motivo, obs, quem e quando).
-    // A marca da última sincronização fica em config/caixaDescSync (gravada pelo gerente, regra de config acima).
+    // só o gerente cria, atualiza tudo ou apaga; a fiscal só preenche a justificativa (motivo, obs, quem e quando),
+    // no nome da sessão de PIN. A marca da última sincronização fica em config/caixaDescSync (só gerente, regra de config).
     match /caixaDesc/{id} {
       allow read: if funcionario();
       allow create, delete: if gerente();
-      allow update: if gerente() || (funcionario() && ativo()
+      allow update: if gerente() || (caixaPin()
         && mudou(['motivo', 'obs', 'justificadoPor', 'justificadoEm'])
         && texto(novo().motivo, 80) && novo().motivo.size() > 0 && texto(novo().obs, 300)
-        && texto(novo().justificadoPor, 40) && texto(novo().justificadoEm, 40));
+        && novo().justificadoPor == nomePin('caixa') && texto(novo().justificadoEm, 40));
     }
 
     // =================== PINs (Etapa 2) ===================

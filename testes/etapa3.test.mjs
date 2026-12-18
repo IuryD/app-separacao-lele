@@ -186,34 +186,47 @@ test('durante a troca: anônimo trabalha como equipe (sem custo, sem apagar); ge
   await assertFails(getDoc(doc(db(troca, 'semFuncao'), 'pedidos', 'P1')));
 });
 
-test('frente de caixa: equipe registra cancelamento/fechamento e só justifica desconto; gerente sincroniza o Avanço', async () => {
-  const g = db(fim, 'gerente'), s = db(fim, 'sep');
+test('frente de caixa: equipe registra com sessão de PIN "caixa" e só justifica desconto; gerente sincroniza o Avanço', async () => {
+  await fim.withSecurityRulesDisabled(async c => {
+    const f = c.firestore();
+    await setDoc(doc(f, 'sessoesPin', 's1'), {loja: 'lele', caixa: {nome: 'Fiscal', ate: Timestamp.fromMillis(Date.now() + 3600e3)}});
+    await setDoc(doc(f, 'sessoesPin', 'r1'), {loja: 'lele', caixa: {nome: 'Velha', ate: Timestamp.fromMillis(Date.now() - 60e3)}});
+  });
+  const g = db(fim, 'gerente'), s = db(fim, 'sep'), r = db(fim, 'rec');
   const desc = {dia: '2026-12-18', pdv: '62', nnf: '88457', tipo: 'cancelado', bruta: 10.39, desconto: 0, liquida: 10.39, itens: [], pagamento: [], motivo: '', obs: '', justificadoPor: '', justificadoEm: ''};
+  const just = nome => ({motivo: 'Cliente desistiu', obs: '', justificadoPor: nome, justificadoEm: new Date().toISOString()});
   // Gerente (rotina do Avanço): cria, atualiza e grava a marca da sincronização.
   await assertSucceeds(setDoc(doc(g, 'caixaDesc', 'D1'), desc));
   await assertSucceeds(setDoc(doc(g, 'caixaDesc', 'D1'), {liquida: 10.39, sincEm: 'x'}, {merge: true}));
+  await assertSucceeds(setDoc(doc(g, 'caixaDesc', 'D2'), desc));
   await assertSucceeds(setDoc(doc(g, 'config', 'caixaDescSync'), {em: 'x', qtd: 1}));
-  // Equipe: lê e justifica; não cria, não mexe em valores, não apaga, não grava a marca.
+  // Equipe: lê; justifica só com a sessão e no nome dela; não cria, não mexe em valores, não apaga, não grava a marca.
   await assertSucceeds(getDocs(query(collection(s, 'caixaDesc'), where('dia', '>=', '2026-12-11'))));
-  await assertSucceeds(updateDoc(doc(s, 'caixaDesc', 'D1'), {motivo: 'Cliente desistiu', obs: '', justificadoPor: 'Fiscal', justificadoEm: new Date().toISOString()}));
-  await assertFails(updateDoc(doc(s, 'caixaDesc', 'D1'), {liquida: 0}));
-  await assertFails(updateDoc(doc(s, 'caixaDesc', 'D1'), {motivo: ''}));
-  await assertFails(setDoc(doc(s, 'caixaDesc', 'D2'), desc));
+  await assertFails(updateDoc(doc(s, 'caixaDesc', 'D1'), just('Outra pessoa')));
+  await assertFails(updateDoc(doc(r, 'caixaDesc', 'D1'), just('Velha')));   // sessão vencida
+  await assertSucceeds(updateDoc(doc(s, 'caixaDesc', 'D1'), just('Fiscal')));
+  await assertFails(updateDoc(doc(s, 'caixaDesc', 'D2'), {liquida: 0}));
+  await assertFails(updateDoc(doc(s, 'caixaDesc', 'D2'), {...just('Fiscal'), motivo: ''}));
+  await assertFails(setDoc(doc(s, 'caixaDesc', 'D3'), desc));
   await assertFails(deleteDoc(doc(s, 'caixaDesc', 'D1')));
   await assertFails(setDoc(doc(s, 'config', 'caixaDescSync'), {em: 'x'}));
-  // Cancelamento, fechamento e foto: equipe cria e lê; só o gerente corrige/apaga.
-  for (const col of ['caixaCancel', 'caixaFech', 'caixaFotos']){
-    await assertSucceeds(setDoc(doc(s, col, 'C1'), {dia: '2026-12-18', em: 'x'}));
+  // Cancelamento, fechamento e foto: equipe cria (com sessão, no próprio nome) e lê; só o gerente corrige/apaga.
+  const reg = {caixaCancel: n => ({dia: '2026-12-18', valor: 5, registradoPor: n}), caixaFech: n => ({dia: '2026-12-18', enviadoPor: n, conferido: false}), caixaFotos: () => ({dia: '2026-12-18', img: 'data:image/jpeg;base64,AA'})};
+  for (const col of Object.keys(reg)){
+    await assertFails(setDoc(doc(r, col, 'C0'), reg[col]('Velha')));
+    if (col !== 'caixaFotos') await assertFails(setDoc(doc(s, col, 'C0'), reg[col]('Outra pessoa')));
+    await assertSucceeds(setDoc(doc(s, col, 'C1'), reg[col]('Fiscal')));
     await assertSucceeds(getDoc(doc(s, col, 'C1')));
-    await assertFails(updateDoc(doc(s, col, 'C1'), {em: 'y'}));
+    await assertFails(updateDoc(doc(s, col, 'C1'), {dia: '2026-12-17'}));
     await assertFails(deleteDoc(doc(s, col, 'C1')));
-    await assertSucceeds(updateDoc(doc(g, col, 'C1'), {em: 'y'}));
+    await assertSucceeds(updateDoc(doc(g, col, 'C1'), {dia: '2026-12-17'}));
     await assertSucceeds(deleteDoc(doc(g, col, 'C1')));
   }
-  // Sem função / outra loja / desativado: nada.
+  await assertFails(setDoc(doc(s, 'caixaFech', 'C2'), {dia: '2026-12-18', enviadoPor: 'Fiscal', conferido: true}));
+  // Sem função / outra loja / sem login / desativado: nada.
   for (const f of [db(fim, 'semFuncao'), db(fim, 'outraLoja'), semLogin(fim)]){
     await assertFails(getDoc(doc(f, 'caixaDesc', 'D1')));
-    await assertFails(setDoc(doc(f, 'caixaCancel', 'C2'), {dia: '2026-12-18'}));
+    await assertFails(setDoc(doc(f, 'caixaCancel', 'C3'), reg.caixaCancel('Fiscal')));
   }
-  await assertFails(setDoc(doc(db(fim, 'inativo'), 'caixaCancel', 'C3'), {dia: '2026-12-18'}));
+  await assertFails(setDoc(doc(db(fim, 'inativo'), 'caixaCancel', 'C4'), reg.caixaCancel('Fiscal')));
 });
