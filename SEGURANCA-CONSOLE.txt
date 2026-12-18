@@ -1,0 +1,132 @@
+SEGURANÇA – O QUE CLICAR NO FIREBASE E NO GOOGLE CLOUD (Etapa 5)
+Projeto: separacao-lele · Endereço do app: https://iuryd.github.io/app-separacao-lele/
+Escrito em 18/12/2026. Os nomes dos botões podem aparecer em português ou em inglês (os dois estão abaixo).
+
+ORDEM RECOMENDADA
+  1. Alerta de gastos (parte B) ........ fazer JÁ, assim que ligar o plano Blaze. Não quebra nada.
+  2. Restringir a chave (parte C) ...... logo depois de publicar o app novo. Teste em 5 minutos.
+  3. Aplicar o App Check (parte A) ..... só depois de 2–3 dias olhando os números (passo A1).
+  4. Ajustes do login (parte D) ........ no dia em que acabar a troca (todo mundo com conta).
+Tudo aqui pode ser desfeito no mesmo lugar onde foi feito. Se algo parar, desfaça o ÚLTIMO passo e me avise.
+
+
+============================================================
+A) APP CHECK: SÓ O APP DE VERDADE CONVERSA COM O BANCO
+============================================================
+O que é: o app já manda, junto com cada pedido ao Firebase, um "atestado" do reCAPTCHA dizendo
+"sou o site do app, num navegador de verdade". Hoje o Firebase só CONTA esses atestados.
+Ao "Aplicar", ele passa a RECUSAR quem chega sem atestado (scripts, robôs, cópias do app).
+
+A1. Olhar os números (fazer 2–3 dias antes de aplicar)
+  1. Abra console.firebase.google.com > projeto separacao-lele.
+  2. Menu da esquerda: Criação (Build) > App Check. Aba "APIs".
+  3. Clique em "Cloud Firestore". Aparece um gráfico de pedidos:
+       Verificados (Verified)            = vieram do app com atestado
+       Não verificados: inválidos        = sem atestado válido (robô ou app muito antigo)
+       Não verificados: desatualizados   = app velho, sem App Check (cache antigo no celular)
+  4. Pode aplicar quando, por 2–3 dias, quase tudo (98% ou mais) estiver "Verificados".
+     Se tiver muito "desatualizado": peça para quem usa o app fechar e abrir de novo (atualiza sozinho).
+
+A2. Aplicar no banco (Cloud Firestore)
+  1. Mesma tela: App Check > APIs > Cloud Firestore.
+  2. Botão "Aplicar" (Enforce) > confirmar.
+  3. Leva até 15 minutos para valer. Abra o app no celular e confira que carrega os pedidos.
+  Desfazer: mesma tela, botão "Remover aplicação" (Unenforce).
+
+A3. Aplicar no login (Authentication)
+  1. App Check > APIs > "Authentication" (pode aparecer como "Identity Platform").
+     Se essa linha não aparecer na sua tela, pule: o banco (A2) já é o principal.
+  2. Olhe o gráfico como no A1. Se quase tudo for "Verificados": "Aplicar" (Enforce).
+  3. Teste: saia do app (toque no selo do topo > Sair) e entre de novo.
+  Desfazer: mesma tela, "Remover aplicação".
+
+A4. Aplicar nas Cloud Functions (equipe e PIN)
+  As funções não têm botão no console: quem liga é o código.
+  1. Me peça "ligar o App Check nas functions": eu troco APP_CHECK_OBRIGATORIO para true em functions/index.js.
+  2. Depois disso é preciso publicar as functions de novo (firebase deploy --only functions).
+  Desfazer: voltar para false e publicar de novo.
+
+Atenção: no computador de teste (localhost) o App Check não vale. Isso é normal e não afeta a loja.
+
+
+============================================================
+B) ALERTA DE GASTOS (para não ter surpresa na fatura)
+============================================================
+O que é: um e-mail automático quando o gasto do mês chegar perto de um valor que você escolhe.
+Importante: o alerta AVISA, não BLOQUEIA. O Google continua cobrando se passar do valor.
+Pelo uso da loja hoje o esperado é R$ 0 (ficamos dentro da parte grátis do Blaze).
+
+  1. Abra console.cloud.google.com e escolha o projeto separacao-lele (seletor no topo).
+  2. Menu ☰ > Faturamento (Billing) > Orçamentos e alertas (Budgets & alerts).
+     (Atalho pelo Firebase: engrenagem > Uso e faturamento > Detalhes e configurações > "Criar orçamento")
+  3. "Criar orçamento" (Create budget):
+       Nome: Separacao Lele
+       Escopo: Projetos = separacao-lele · Serviços = todos
+       Tipo de valor: "Valor especificado" (Specified amount) = R$ 20,00 por mês
+  4. Limites (Thresholds), marque:
+       50%  (real / Actual)
+       90%  (real / Actual)
+       100% (real / Actual)
+       100% (previsão / Forecasted)  ← avisa ANTES, quando a projeção do mês passar do valor
+  5. Notificações: deixe marcado "E-mail para administradores e usuários de faturamento".
+  6. Concluir (Finish).
+  Se chegar algum desses e-mails: me mande print de Faturamento > Relatórios, que eu acho o que gastou.
+  Desfazer/mudar o valor: mesma tela, clicar no orçamento.
+
+
+============================================================
+C) RESTRINGIR A CHAVE DO FIREBASE (apiKey) AO SITE DO APP
+============================================================
+O que é: a "apiKey" do config.js é pública por natureza (qualquer site precisa dela), mas dá para dizer ao Google
+"só aceite essa chave quando o pedido vier do site do app". Uma cópia do app em outro endereço para de funcionar.
+Quem protege os DADOS continuam sendo as regras do banco (Etapa 3); isto é uma camada a mais.
+
+C1. Por site (o mais importante)
+  1. console.cloud.google.com > projeto separacao-lele.
+  2. Menu ☰ > APIs e serviços (APIs & Services) > Credenciais (Credentials).
+  3. Em "Chaves de API", clique na chave "Browser key (auto created by Firebase)".
+     (Confira: o começo dela é igual ao apiKey do config.js.)
+  4. "Restrições de aplicativo" (Application restrictions) > "Sites" (Websites / HTTP referrers).
+  5. "Adicionar" cada linha abaixo, uma por vez:
+       https://iuryd.github.io/*
+       https://separacao-lele.firebaseapp.com/*
+       https://separacao-lele.web.app/*
+     (as duas do Firebase são usadas pelo link de "confirmar e-mail" do gerente)
+     Para testar no computador, se um dia precisar: http://localhost/*  e  http://127.0.0.1/*
+  6. Salvar. Leva até 5 minutos.
+  7. Teste: abra o app no celular (pelo ícone e pelo navegador), confira que carrega e que dá para entrar.
+  Se o app mudar de endereço (ex.: Firebase Hosting, outro domínio), o endereço novo tem que entrar nesta lista.
+
+C2. Por serviço (opcional, fazer uns dias depois do C1)
+  Mesma tela, "Restrições de API" (API restrictions) > "Restringir chave" (Restrict key), marque só:
+       Identity Toolkit API
+       Token Service API
+       Cloud Firestore API
+       Firebase App Check API
+       Firebase Installations API
+  Salvar e testar como no C1.7. Se algo parar com erro "API_KEY_SERVICE_BLOCKED", volte para "Não restringir a chave".
+
+C3. A chave do reCAPTCHA (App Check)
+  1. console.cloud.google.com > Segurança (Security) > reCAPTCHA (ou "reCAPTCHA Enterprise").
+  2. Clique na chave usada pelo app (a mesma do config.js > appCheck).
+  3. Em "Domínios" deixe só:  iuryd.github.io  (e, se usar, separacao-lele.web.app / separacao-lele.firebaseapp.com).
+     Não marque "Desativar verificação de domínio".
+
+
+============================================================
+D) LOGIN: AJUSTES PARA O FIM DA TROCA
+============================================================
+Fazer no dia em que todos os funcionários já entrarem com usuário e senha
+(o mesmo dia em que config.js > transicao.anonimo vira false e firestore.rules > trocaAberta() vira false).
+
+  1. console.firebase.google.com > Authentication > Método de login (Sign-in method):
+       "Anônimo" (Anonymous) > Desativar.  E-mail/senha continua ativado.
+  2. Authentication > Configurações (Settings) > Ações do usuário (User actions):
+       desmarcar "Ativar criação (inscrição)" (Enable create / sign-up)
+       desmarcar "Ativar exclusão" (Enable delete)
+     Assim ninguém cria conta sozinho pelo app ou por script: só o gerente, pela tela Equipe.
+  3. Authentication > Configurações > Domínios autorizados (Authorized domains): deixe só
+       iuryd.github.io · separacao-lele.firebaseapp.com · separacao-lele.web.app · localhost
+     e apague o que não reconhecer.
+  4. Authentication > Configurações > "Proteção contra enumeração de e-mail": deixe ATIVADA.
+  Desfazer: os mesmos interruptores.

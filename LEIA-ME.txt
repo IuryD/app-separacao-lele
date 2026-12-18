@@ -1,5 +1,13 @@
 APP DE SEPARAÇÃO DE PEDIDOS – PASSO A PASSO
 
+(18/12/2026, projeto Segurança, branch "seguranca", sem mudança no app/cache) — ETAPA 5: guia do console
+- Arquivo novo SEGURANCA-CONSOLE.txt: o que clicar no Firebase e no Google Cloud, na ordem:
+  B) alerta de gastos (R$ 20/mês, avisa em 50/90/100% e na previsão) — logo que ligar o Blaze;
+  C) restringir a apiKey aos endereços do app (iuryd.github.io, separacao-lele.firebaseapp.com/.web.app) e a chave do reCAPTCHA;
+  A) App Check "Aplicar" no Firestore e no login depois de 2–3 dias com ~98% verificados; nas functions é no código (APP_CHECK_OBRIGATORIO);
+  D) fim da troca: desligar login anônimo, desligar criação/exclusão de conta pelo app, limpar domínios autorizados.
+- Nada disso foi feito: é para o dono do projeto clicar (ou pedir ajuda) quando aprovar.
+
 v62 (18/12/2026, projeto Segurança, branch "seguranca", cache separacao-v62) — ETAPA 4: proteção contra código malicioso nas telas (XSS)
 - O código principal saiu de dentro do index.html para o arquivo novo app.js (index.html agora só tem o desenho da página).
 - Nenhum botão tem mais JavaScript dentro do HTML (onclick="..."). Problema que havia: dentro do onclick o esc() não protege
