@@ -28,7 +28,7 @@
 
   const real = v => 'R$ ' + (+v || 0).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
   const dig = s => String(s || '').replace(/\D/g, '');
-  const dataBR = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
+  const dataBR = iso => { if (!iso) return ''; const s = String(iso); return esc(s.slice(8, 10) + '/' + s.slice(5, 7)); };
   const horaBR = iso => { if (!iso) return ''; const d = new Date(iso); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   const diasDesde = iso => iso ? Math.floor((Date.now() - new Date(iso)) / 864e5) : 0;
   const quem = () => NT.sess ? NT.sess.nome : (S.admin ? 'Gerente' : '');
@@ -159,27 +159,27 @@
       return `<div class="item ${prob || n.semBoleto ? 'parcial' : 'ok'}"><div><div class="d"><b>${esc(n.fornecedor)}</b></div>
         <div class="e">NF ${esc(n.numero)} · ${real(n.valor)} · emitida ${dataBR(n.emissao)}</div>
         <div class="e" style="color:var(--green)">✓ ${esc(n.recebidoPor || '—')} · ${horaBR(n.recebidoEm)}${prob ? ` · <b style="color:var(--amber)">${n.conf === 'falta' ? 'Faltou mercadoria' : n.conf === 'avaria' ? 'Avaria' : 'Divergência'}</b>` : ''}</div>
-        ${n.semBoleto ? `<div class="e"><span class="st" style="background:var(--amber-bg);color:var(--amber)">⚠ SEM BOLETO</span> <a href="#" onclick="NT.boletoChegou('${n.id}');return false" style="color:var(--blue)">boleto chegou</a></div>` : n.boletoEm ? `<div class="e">Boleto chegou depois · ${esc(n.boletoPor || '')} · ${horaBR(n.boletoEm)}</div>` : ''}
+        ${n.semBoleto ? `<div class="e"><span class="st" style="background:var(--amber-bg);color:var(--amber)">⚠ SEM BOLETO</span> <a href="#" data-on="NT.boletoChegou" data-a="${esc(n.id)}" style="color:var(--blue)">boleto chegou</a></div>` : n.boletoEm ? `<div class="e">Boleto chegou depois · ${esc(n.boletoPor || '')} · ${horaBR(n.boletoEm)}</div>` : ''}
         ${n.obs ? `<div class="e">“${esc(n.obs)}”</div>` : ''}</div>
-        ${(S.admin || n.recebidoPor === quem()) ? `<button class="ghost" onclick="NT.desfazer('${n.id}')" style="font-size:13px;min-height:36px">Desfazer</button>` : '<span></span>'}</div>`;
+        ${(S.admin || n.recebidoPor === quem()) ? `<button class="ghost" data-on="NT.desfazer" data-a="${esc(n.id)}" style="font-size:13px;min-height:36px">Desfazer</button>` : '<span></span>'}</div>`;
     }
     if (NT.abrir === n.id){
       return `<div class="card" style="border:2px solid var(--green)"><div style="font-weight:700;font-size:18px">${esc(n.fornecedor)}</div>
         <div class="mut">NF ${esc(n.numero)} · série ${esc(n.serie)} · ${real(n.valor)} · emitida ${dataBR(n.emissao)}</div>
         <div style="margin-top:10px;display:grid;gap:6px">
-          <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="ntc" value="ok" checked onchange="$('#ntConf').value=this.value"> Chegou tudo certo</label>
-          <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="ntc" value="falta" onchange="$('#ntConf').value=this.value"> Chegou, mas faltou mercadoria</label>
-          <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="ntc" value="avaria" onchange="$('#ntConf').value=this.value"> Chegou com avaria / produto errado</label>
+          <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="ntc" value="ok" checked data-onchange="ntConf"> Chegou tudo certo</label>
+          <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="ntc" value="falta" data-onchange="ntConf"> Chegou, mas faltou mercadoria</label>
+          <label style="display:flex;gap:8px;align-items:center"><input type="radio" name="ntc" value="avaria" data-onchange="ntConf"> Chegou com avaria / produto errado</label>
           <input type="hidden" id="ntConf" value="ok">
           <label style="display:flex;gap:8px;align-items:center;margin-top:4px;padding:10px;border-radius:10px;background:var(--amber-bg);color:var(--amber);font-weight:600"><input type="checkbox" id="ntSemBoleto" style="width:22px;height:22px"> Nota veio SEM boleto</label>
           <input id="ntObs" placeholder="Observação (obrigatória se teve problema)" style="padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">
         </div>
-        <div class="row" style="margin-top:10px"><button onclick="NT.fechar()" style="flex:1">Cancelar</button><button class="pri" id="ntOk" onclick="NT.confirmar('${n.id}')" style="flex:2">✓ Confirmar chegada</button></div>
+        <div class="row" style="margin-top:10px"><button data-on="NT.fechar" style="flex:1">Cancelar</button><button class="pri" id="ntOk" data-on="NT.confirmar" data-a="${esc(n.id)}" style="flex:2">✓ Confirmar chegada</button></div>
         <div class="mut" style="margin-top:6px">Recebendo como <b>${esc(quem())}</b></div></div>`;
     }
     return `<div class="item"><div><div class="d"><b>${esc(n.fornecedor)}</b> ${tag}</div>
       <div class="e">NF ${esc(n.numero)} · ${real(n.valor)} · emitida ${dataBR(n.emissao)}</div></div>
-      <button onclick="NT.abrirNota('${n.id}')" aria-label="Marcar que chegou" style="min-width:96px;font-weight:600;border:2px solid var(--green);color:var(--green)">☐ Chegou</button></div>`;
+      <button data-on="NT.abrirNota" data-a="${esc(n.id)}" aria-label="Marcar que chegou" style="min-width:96px;font-weight:600;border:2px solid var(--green);color:var(--green)">☐ Chegou</button></div>`;
   }
 
   function renderNotas(app){
@@ -204,24 +204,24 @@
     const ac = aChegar(), ch = chegaram(), hj = new Date().toDateString();
     const hoje = ch.filter(n => new Date(n.recebidoEm).toDateString() === hj);
     const sb = [...NT.notas.values()].filter(n => n.status === 'chegou' && n.semBoleto).sort((a, b) => (a.recebidoEm || '').localeCompare(b.recebidoEm || ''));
-    let h = `<div class="row" style="margin-bottom:8px"><span class="mut" style="flex:1">Recebendo como <b>${esc(quem())}</b></span>${NT.sess ? `<button onclick="NT.sair()" style="min-height:36px;padding:6px 12px;font-size:14px">Sair</button>` : ''}</div>`;
+    let h = `<div class="row" style="margin-bottom:8px"><span class="mut" style="flex:1">Recebendo como <b>${esc(quem())}</b></span>${NT.sess ? `<button data-on="NT.sair" style="min-height:36px;padding:6px 12px;font-size:14px">Sair</button>` : ''}</div>`;
     if (NT.aviso) h += `<div class="msg err" style="margin-bottom:8px">${esc(NT.aviso)}</div>`;
-    h += `<div class="scan"><div class="scanrow"><input id="ntScan" inputmode="search" autocomplete="off" placeholder="Bipe a DANFE ou busque fornecedor / nº da NF" value="${esc(NT.busca)}"><button class="cam" onclick="abrirCamera()" aria-label="Ler a DANFE com a câmera"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1D1F24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg></button></div></div>`;
+    h += `<div class="scan"><div class="scanrow"><input id="ntScan" inputmode="search" autocomplete="off" placeholder="Bipe a DANFE ou busque fornecedor / nº da NF" value="${esc(NT.busca)}"><button class="cam" data-on="camera" aria-label="Ler a DANFE com a câmera"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1D1F24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg></button></div></div>`;
     // recebidas: todos veem só as de hoje (zera na virada do dia); o gerente tem a aba Últimos 15 dias
     if (NT.filtro === 'historico' && !S.admin) NT.filtro = 'chegaram';
-    h += `<div class="tabs" style="margin:10px 0"><button class="${NT.filtro === 'chegar' ? 'on' : ''}" onclick="NT.aba('chegar')">Para chegar (${ac.length})</button><button class="${NT.filtro === 'chegaram' ? 'on' : ''}" onclick="NT.aba('chegaram')">Chegaram hoje (${hoje.length})</button>${S.admin ? `<button class="${NT.filtro === 'historico' ? 'on' : ''}" onclick="NT.aba('historico')">Últimos 15 dias (${ch.length})</button>` : ''}${sb.length ? `<button class="${NT.filtro === 'semboleto' ? 'on' : ''}" onclick="NT.aba('semboleto')" style="${NT.filtro === 'semboleto' ? '' : 'color:var(--amber);border-color:var(--amber)'}">Sem boleto (${sb.length})</button>` : ''}</div>`;
+    h += `<div class="tabs" style="margin:10px 0"><button class="${NT.filtro === 'chegar' ? 'on' : ''}" data-on="NT.aba" data-a="chegar">Para chegar (${ac.length})</button><button class="${NT.filtro === 'chegaram' ? 'on' : ''}" data-on="NT.aba" data-a="chegaram">Chegaram hoje (${hoje.length})</button>${S.admin ? `<button class="${NT.filtro === 'historico' ? 'on' : ''}" data-on="NT.aba" data-a="historico">Últimos 15 dias (${ch.length})</button>` : ''}${sb.length ? `<button class="${NT.filtro === 'semboleto' ? 'on' : ''}" data-on="NT.aba" data-a="semboleto" style="${NT.filtro === 'semboleto' ? '' : 'color:var(--amber);border-color:var(--amber)'}">Sem boleto (${sb.length})</button>` : ''}</div>`;
     const q = NT.busca.toLowerCase();
     const filtrar = l => q && !/^\d{44}$/.test(dig(q)) ? l.filter(n => (n.fornecedor || '').toLowerCase().includes(q) || String(n.numero).includes(q)) : l;
     let lista = filtrar(NT.filtro === 'chegar' ? ac : NT.filtro === 'semboleto' ? sb : NT.filtro === 'historico' ? ch : hoje);
     if (NT.abrir && NT.filtro === 'chegar'){ const a = NT.notas.get(NT.abrir); if (a && a.status === 'aguardando') lista = [a, ...lista.filter(n => n.id !== a.id)]; }
     h += lista.length ? lista.map(cartaoNota).join('') : `<div class="mut" style="padding:10px 2px">${NT.filtro === 'chegar' ? (NT.notas.size || NT.sub ? 'Nenhuma nota esperando chegar.' : 'Carregando…') : NT.filtro === 'semboleto' ? 'Nenhuma nota sem boleto.' : NT.filtro === 'historico' ? 'Nenhuma nota recebida nos últimos 15 dias.' : 'Nenhuma nota recebida hoje.'}</div>`;
     if (S.admin){
-      const pinsTxt = NT.lista.length ? `<table style="margin-top:6px">${NT.lista.map((p, i) => `<tr><td>${esc(p.nome)}</td><td class="num"><button class="ghost" onclick="NT.removerPin(${i})" style="color:var(--red);min-height:32px">Remover</button></td></tr>`).join('')}</table>` : '<div class="mut" style="margin:6px 0">Nenhum cadastrado.</div>';
+      const pinsTxt = NT.lista.length ? `<table style="margin-top:6px">${NT.lista.map((p, i) => `<tr><td>${esc(p.nome)}</td><td class="num"><button class="ghost" data-on="NT.removerPin" data-a="${i}" style="color:var(--red);min-height:32px">Remover</button></td></tr>`).join('')}</table>` : '<div class="mut" style="margin:6px 0">Nenhum cadastrado.</div>';
       h += `<div class="card" style="margin-top:14px"><b>Quem pode receber nota (PIN)</b>${pinsTxt}
         <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input id="ntNome" placeholder="Nome" style="flex:2;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">
         <input id="ntPin" inputmode="numeric" maxlength="4" placeholder="PIN" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">
-        <button class="pri" onclick="NT.addPin()" style="min-height:40px">Adicionar</button></div>
-        ${NT.listaHorti.some(p => !NT.lista.some(x => x.nome.toLowerCase() === p.nome.toLowerCase())) ? `<button onclick="NT.copiarHorti()" style="margin-top:8px;width:100%">Copiar os PINs do recebimento do hortifruti (${NT.listaHorti.length})</button>` : ''}
+        <button class="pri" data-on="NT.addPin" style="min-height:40px">Adicionar</button></div>
+        ${NT.listaHorti.some(p => !NT.lista.some(x => x.nome.toLowerCase() === p.nome.toLowerCase())) ? `<button data-on="NT.copiarHorti" style="margin-top:8px;width:100%">Copiar os PINs do recebimento do hortifruti (${NT.listaHorti.length})</button>` : ''}
         <p class="mut" style="margin:8px 0 0">A lista de notas vem do Avanço (pré-notas do manifesto). Peça ao Claude "atualizar notas do recebimento" para puxar as novas.${NT.syncEm ? ' Última atualização: ' + horaBR(NT.syncEm) + '.' : ''}</p></div>`;
     }
     root.innerHTML = h;

@@ -32,7 +32,7 @@
   const diaDe = iso => iso ? (iso.length > 10 ? isoLocal(new Date(iso)) : iso) : '';
   const somaDias = (iso, n) => { const [a, m, d] = iso.split('-').map(Number); return isoLocal(new Date(a, m - 1, d + n)); };
   const diasAte = iso => { const [a, m, d] = iso.split('-').map(Number); const h = new Date(); return Math.round((new Date(a, m - 1, d) - new Date(h.getFullYear(), h.getMonth(), h.getDate())) / 864e5); };
-  const dataBR = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(2, 4) : '';
+  const dataBR = iso => { if (!iso) return ''; const s = String(iso); return esc(s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(2, 4)); };
   const prazo = () => { const n = parseInt(S.cfg && S.cfg.prazoFin); return n > 0 ? n : 30; };   // prazo da Be Honest: 30 dias (confirmado em 14/12/2026; antes eram 20)
   const quem = () => (S.auth && S.auth.currentUser && S.auth.currentUser.email) || 'gerente';
 
@@ -221,7 +221,7 @@
       ${campo('ftVenc', 'Vencimento', t.venc, 'date')}
       ${campo('ftObs', 'Observação', t.obs)}
       <div class="mut" style="margin-top:10px"><b>Pagamentos deste título:</b> ${pg.length ? pg.map(p => dataBR(p.data) + ' · ' + real((p.alocado.find(a => a.id === id) || {}).v)).join(' · ') : 'nenhum'}</div>
-      <div class="row" style="margin-top:14px">${!(t.pago > 0) ? '<button class="ghost" id="ftDel" style="color:var(--red)">Excluir</button>' : ''}<span style="flex:1"></span><button onclick="closeModal()">Fechar</button><button class="pri" id="ftOk">Salvar</button></div>`);
+      <div class="row" style="margin-top:14px">${!(t.pago > 0) ? '<button class="ghost" id="ftDel" style="color:var(--red)">Excluir</button>' : ''}<span style="flex:1"></span><button data-on="fechar">Fechar</button><button class="pri" id="ftOk">Salvar</button></div>`);
     $('#ftOk').onclick = () => {
       const v = num($('#ftValor').value), venc = $('#ftVenc').value;
       if (isNaN(v) || v < 0){ toast('Valor inválido.', 'err'); return; }
@@ -245,7 +245,7 @@
       ${campo('fnData', 'Data da venda', hojeISO(), 'date')}
       ${campo('fnNf', 'Nº da NF-e (opcional)', '', '', 'inputmode="numeric"')}
       <p class="mut" style="margin:8px 0 0">Vencimento: data da venda + ${prazo()} dias (dá para mudar depois).</p>
-      <div class="row" style="margin-top:12px;justify-content:flex-end"><button onclick="closeModal()">Cancelar</button><button class="pri" id="fnOk">Lançar</button></div>`);
+      <div class="row" style="margin-top:12px;justify-content:flex-end"><button data-on="fechar">Cancelar</button><button class="pri" id="fnOk">Lançar</button></div>`);
     $('#fnOk').onclick = () => {
       const loja = $('#fnLoja').value.trim(), v = num($('#fnValor').value), dia = $('#fnData').value;
       if (!loja){ toast('Informe a loja.', 'err'); return; }
@@ -272,12 +272,12 @@
       <div id="fpLista" style="max-height:38vh;overflow:auto;margin-top:4px"></div>
       <div id="fpConf" style="margin-top:8px;padding:10px;border-radius:10px;font-weight:600"></div>
       ${campo('fpObs', 'Observação (opcional)', '', '', 'placeholder="ex.: PIX FB Mercados"')}
-      <div class="row" style="margin-top:12px;justify-content:flex-end"><button onclick="closeModal()">Cancelar</button><button class="pri" id="fpOk">Registrar</button></div>`);
+      <div class="row" style="margin-top:12px;justify-content:flex-end"><button data-on="fechar">Cancelar</button><button class="pri" id="fpOk">Registrar</button></div>`);
     const sel = new Set();
     const vis = () => { const lj = $('#fpLoja').value; return L.filter(t => !lj || t.loja === lj); };
     const total = () => r2(L.filter(t => sel.has(t.id)).reduce((s, t) => s + saldo(t), 0));
     function lista(){
-      $('#fpLista').innerHTML = vis().map(t => { const st = situacao(t); return `<label style="display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)"><input type="checkbox" data-id="${t.id}" ${sel.has(t.id) ? 'checked' : ''} style="width:22px;height:22px">
+      $('#fpLista').innerHTML = vis().map(t => { const st = situacao(t); return `<label style="display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)"><input type="checkbox" data-id="${esc(t.id)}" ${sel.has(t.id) ? 'checked' : ''} style="width:22px;height:22px">
         <span style="flex:1"><b>${esc(t.loja)}</b><div class="mut" style="font-size:12px">venda ${dataBR(t.dataVenda)} · vence ${dataBR(t.venc)}${t.nf ? ' · NF ' + esc(t.nf) : ''}</div><div style="font-size:12px;color:${st.cor}">${esc(st.t)}</div></span><b>${real(saldo(t))}</b></label>`; }).join('') || '<p class="mut">Nenhum título em aberto dessa loja.</p>';
       conf();
     }
@@ -364,14 +364,14 @@
 
   function renderFin(app){
     $('#title').textContent = 'Financeiro';
-    if (!S.admin){ app.innerHTML = `<div class="card"><b>Só o gerente</b><p class="mut">O financeiro mostra valores e pagamentos das lojas. Entre como gerente para ver.</p><button class="pri" onclick="document.getElementById('modeBadge').click()">Entrar como gerente</button></div>`; return; }
+    if (!S.admin){ app.innerHTML = `<div class="card"><b>Só o gerente</b><p class="mut">O financeiro mostra valores e pagamentos das lojas. Entre como gerente para ver.</p><button class="pri" data-on="clicar" data-a="modeBadge">Entrar como gerente</button></div>`; return; }
     if (!S.db){ app.innerHTML = `<div class="card"><p class="mut">O financeiro precisa da conexão com o Firebase.</p></div>`; return; }
     assinar(); if (S.ligarSep) S.ligarSep();
     app.innerHTML = `<div id="finRoot"><div id="finTop"></div>
-      <div class="fin-ac"><button class="pri" onclick="FIN.pagar()">＋ Registrar pagamento</button><button onclick="FIN.cobrar()">Cobrar no WhatsApp</button></div>
+      <div class="fin-ac"><button class="pri" data-on="FIN.pagar">＋ Registrar pagamento</button><button data-on="FIN.cobrar">Cobrar no WhatsApp</button></div>
       <div class="tabs" id="finFil">${[['aberto', 'A receber'], ['loja', 'Por loja'], ['pag', 'Pagamentos'], ['pago', 'Pagos']].map(([k, l]) => `<button data-f="${k}" class="${FIN.filtro === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div id="finLista"></div>
-      <p class="mut" style="margin-top:14px">Cada pedido liberado vira um título com vencimento em <b>${prazo()} dias</b> · <a href="#" onclick="FIN.prazo();return false" style="color:var(--blue)">mudar prazo</a> · <a href="#" onclick="FIN.novo();return false" style="color:var(--blue)">lançar título à mão</a>. Toque no título para corrigir o valor da NF-e ou o vencimento.</p></div>`;
+      <p class="mut" style="margin-top:14px">Cada pedido liberado vira um título com vencimento em <b>${prazo()} dias</b> · <a href="#" data-on="FIN.prazo" style="color:var(--blue)">mudar prazo</a> · <a href="#" data-on="FIN.novo" style="color:var(--blue)">lançar título à mão</a>. Toque no título para corrigir o valor da NF-e ou o vencimento.</p></div>`;
     $('#finFil').onclick = e => { const f = e.target.closest('button')?.dataset.f; if (!f) return; FIN.filtro = f; $('#finFil').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.f === f)); desenharLista(); };
     $('#finLista').onclick = e => {
       const lj = e.target.closest('[data-loja]'); if (lj){ FIN.loja = FIN.loja === lj.dataset.loja ? '' : lj.dataset.loja; FIN.filtro = 'aberto'; renderFin($('#app')); return; }
@@ -394,7 +394,7 @@
   }
   function cartao(t){
     const st = situacao(t), s = saldo(t);
-    return `<div class="card fin-it" data-tit="${t.id}" style="border-left-color:${st.cor}">
+    return `<div class="card fin-it" data-tit="${esc(t.id)}" style="border-left-color:${st.cor}">
       <div><div class="d">${esc(t.loja)}</div><div class="m">Venda ${dataBR(t.dataVenda)} · vence <b>${dataBR(t.venc)}</b>${t.nf ? ' · NF ' + esc(t.nf) : ''}${t.obs ? ' · ' + esc(t.obs) : ''}</div></div>
       <div class="v">${real(s > 0.009 ? s : t.valor)}${t.pago > 0.009 && s > 0.009 ? `<div class="mut" style="font-size:11px;font-weight:500">de ${real(t.valor)}</div>` : ''}</div>
       <div class="s" style="background:${st.bg};color:${st.cor}">${esc(st.t)}${t.valorApp != null && Math.abs(t.valorApp - t.valor) > 0.009 ? ' · <span style="font-weight:500">app ' + real(t.valorApp) + ' ≠ NF ' + real(t.valor) + '</span>' : ''}</div></div>`;
@@ -402,7 +402,7 @@
   function desenharLista(){
     const el = $('#finLista'); if (!el) return;
     if (!FIN.ok){ el.innerHTML = ''; return; }
-    const filtroLoja = FIN.loja ? `<div class="msg ok" style="display:flex;align-items:center;margin:0 0 10px">Loja: ${esc(FIN.loja)}<span style="flex:1"></span><a href="#" id="finLimpa" onclick="return false" style="color:inherit">ver todas ✕</a></div>` : '';
+    const filtroLoja = FIN.loja ? `<div class="msg ok" style="display:flex;align-items:center;margin:0 0 10px">Loja: ${esc(FIN.loja)}<span style="flex:1"></span><a href="#" id="finLimpa" data-on="nada" style="color:inherit">ver todas ✕</a></div>` : '';
     const ant = semTitulo();
     const avisoAnt = ant.length ? `<div class="card" style="border:2px dashed var(--amber)"><b>${ant.length} venda(s) de antes do financeiro sem título</b><div class="mut">${real(ant.reduce((s, h) => s + h.valor.liq, 0))} · de ${dataBR(ant[0].data)} a ${dataBR(ant[ant.length - 1].data)}. Vencimento = dia em que terminou a separação + ${prazo()} dias.</div><button id="finAnt" style="margin-top:8px">Criar os títulos</button></div>` : '';
     if (FIN.filtro === 'aberto'){
@@ -417,7 +417,7 @@
         return `<div class="card" style="border-left:6px solid ${errado ? 'var(--amber)' : 'var(--green)'}"><div class="row"><b style="flex:1;font-size:17px">${real(p.valor)}</b><span class="mut">${dataBR(p.data)}</span></div>
           <div class="mut" style="margin-top:4px">${(p.alocado || []).map(a => { const t = FIN.docs.get(a.id); return esc(a.loja || (t && t.loja) || '?') + (t ? ' (venda ' + dataBR(t.dataVenda) + ')' : '') + ': ' + real(a.v); }).join('<br>')}</div>
           <div style="margin-top:6px;font-weight:600;color:${errado ? 'var(--amber)' : 'var(--green)'}">${p.falta > 0.009 ? '⚠ Pagou a menos: faltaram ' + real(p.falta) : p.sobra > 0.009 ? '⚠ Pagou a mais: sobra de ' + real(p.sobra) : '✓ Bateu com os títulos'}</div>
-          ${p.obs ? `<div class="mut">${esc(p.obs)}</div>` : ''}<div style="text-align:right"><button class="ghost mut" data-pag="${p.id}" style="min-height:34px;font-size:13px">Apagar</button></div></div>`; }).join('') : '<p class="mut">Nenhum pagamento registrado ainda.</p>';
+          ${p.obs ? `<div class="mut">${esc(p.obs)}</div>` : ''}<div style="text-align:right"><button class="ghost mut" data-pag="${esc(p.id)}" style="min-height:34px;font-size:13px">Apagar</button></div></div>`; }).join('') : '<p class="mut">Nenhum pagamento registrado ainda.</p>';
     } else {
       const por = {}, ini = hojeISO().slice(0, 8) + '01';
       for (const t of abertos()){ const m = por[t.loja] ||= {ab: 0, ve: 0, n: 0, mes: 0, ult: ''}; const s = saldo(t); m.ab += s; m.n++; if (diasAte(t.venc) < 0) m.ve += s; }

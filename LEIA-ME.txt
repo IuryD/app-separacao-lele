@@ -1,5 +1,23 @@
 APP DE SEPARAÇÃO DE PEDIDOS – PASSO A PASSO
 
+v62 (18/12/2026, projeto Segurança, branch "seguranca", cache separacao-v62) — ETAPA 4: proteção contra código malicioso nas telas (XSS)
+- O código principal saiu de dentro do index.html para o arquivo novo app.js (index.html agora só tem o desenho da página).
+- Nenhum botão tem mais JavaScript dentro do HTML (onclick="..."). Problema que havia: dentro do onclick o esc() não protege
+  (o navegador volta &#39; para aspas antes de rodar), então um código de item da planilha com aspas podia rodar código no
+  celular do gerente. Agora o botão tem só data-on="nome-da-ação" + data-a/data-b (texto), e o tratador fica em app.js (ON = {...}).
+  Ação nova num módulo: data-on="BX.metodo" chama BX.metodo(data-a, data-b) (só módulos BX, HZ, CT, VD, NT, FIN, EQ).
+- Pedido e histórico lidos do banco passam por limparPedido/limparHist: quantidade vira número e texto vira texto
+  (um separador mal-intencionado não consegue esconder HTML no lugar de um número).
+- Revisados todos os pontos que montam tela com dados (index/app, baixas, contagem, validade, notas, financeiro, equipe):
+  texto do banco sempre por esc(), inclusive códigos em atributos (data-id) e datas.
+- CSP (Content-Security-Policy) no index.html: script só deste site, Firebase (gstatic), reCAPTCHA, leitor de planilha (cdnjs)
+  e leitor de código de barras (unpkg); nenhum script embutido roda; conexões só com o Firebase.
+  ATENÇÃO: biblioteca ou endereço novo precisa ser acrescentado nessa linha, senão o navegador bloqueia (aparece no console).
+- Testado no emulador: pedido com HTML no nome/loja/quantidade aparece como texto; código de item com aspas não roda nada;
+  onclick e script colocados na página são bloqueados; botões de todas as telas funcionando.
+- Depois de publicar: abrir o app no celular e no computador e conferir que entra, sincroniza e o App Check não reclama
+  (no computador: F12 > Console, procurar "Content Security Policy").
+
 v61 (18/12/2026, projeto Segurança, branch "seguranca", cache separacao-v61) — ETAPA 3: regras do banco fechadas
 - Toda regra confere a LOJA (lele) e a FUNÇÃO de quem pede. Conta de outra loja, conta sem função e quem não entrou: não leem nem gravam nada.
 - Custo é só do gerente: produtosLele (tabela com custo) e config/geral (preços Be Honest), config/custosHorti, financeiro, histórico.

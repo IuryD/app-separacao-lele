@@ -404,7 +404,7 @@
     app.innerHTML = `<div id="ctRoot">${abas}<div id="ctTop"></div>
       <div class="scan"><div class="row" style="flex-wrap:nowrap">
         <input id="ctScan" inputmode="search" autocomplete="off" placeholder="Bipe ou digite código / nome" style="flex:1" value="${esc(CT.busca)}">
-        <button class="cam" onclick="abrirCamera()" aria-label="Ler com a câmera"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1D1F24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg></button></div>
+        <button class="cam" data-on="camera" aria-label="Ler com a câmera"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1D1F24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg></button></div>
         <div id="scanMsg" class="msg"></div></div>
       <div id="ctForm"></div>
       <div class="tabs" id="ctSecs"></div>
@@ -412,7 +412,7 @@
         <button data-f="pri" class="${CT.soPri ? 'on' : ''}">🔴 Só os urgentes</button>
         <button data-f="falta" class="${CT.soFalta ? 'on' : ''}">Só os que faltam contar</button></div>
       <div id="ctLista"></div>
-      <p class="mut" style="margin-top:14px">Conte o que tem na loja inteira (gôndola + depósito), em unidades. Se não achar nenhum, digite 0. Pode dividir: cada pessoa escolhe uma seção — a contagem é compartilhada, todo mundo vê ao vivo.${S.admin ? '' : ' Contando como <b>' + esc(localStorage.getItem('bx.func') || '—') + '</b> · <a href="#" onclick="CT.trocarNome();return false" style="color:var(--blue)">trocar</a>'}</p>
+      <p class="mut" style="margin-top:14px">Conte o que tem na loja inteira (gôndola + depósito), em unidades. Se não achar nenhum, digite 0. Pode dividir: cada pessoa escolhe uma seção — a contagem é compartilhada, todo mundo vê ao vivo.${S.admin ? '' : ' Contando como <b>' + esc(localStorage.getItem('bx.func') || '—') + '</b> · <a href="#" data-on="CT.trocarNome" style="color:var(--blue)">trocar</a>'}</p>
     </div>`;
     ligarAbas();
     const inp = $('#ctScan');
@@ -444,10 +444,10 @@
       <div class="mut">Cód. ${esc(it.c)}${it.p === 1 ? ' · <span class="ct-urg">URGENTE</span>' : ''}${it.extra ? ' · <b>fora da lista</b>' : ' · ' + esc(it.g)}${x ? ' · já contado: <b>' + fmt(x.q) + '</b> (' + esc(x.func) + ')' : ''}</div>
       ${it.o ? `<div class="ct-obs ${/^DUPLICADO/.test(it.o) ? 'dup' : ''}" style="font-size:14px">${esc(it.o)}</div>` : ''}
       <div class="ct-fd" style="margin-top:8px"><input id="ctF" inputmode="numeric" placeholder="0" aria-label="Fardos"> fardos de
-        <input id="ctX" inputmode="numeric" placeholder="un" value="${fd}" aria-label="Unidades por fardo"> + <input id="ctS" inputmode="numeric" placeholder="0" aria-label="Soltas"> soltas</div>
+        <input id="ctX" inputmode="numeric" placeholder="un" value="${esc(fd)}" aria-label="Unidades por fardo"> + <input id="ctS" inputmode="numeric" placeholder="0" aria-label="Soltas"> soltas</div>
       <div class="row" style="margin-top:8px;flex-wrap:nowrap">
         <input id="ctQtd" inputmode="decimal" placeholder="Total em unidades" value="${x ? fmt(x.q) : ''}" style="flex:1;min-width:0;font-size:24px;font-weight:800;text-align:center;padding:12px;border-radius:12px;border:2px solid var(--green);background:var(--card);color:var(--ink)"><b>un</b></div>
-      <div class="row" style="margin-top:10px"><button onclick="CT.fecharItem()" style="flex:1">Cancelar</button><button class="pri" id="ctSalvar" style="flex:2">${CT.via === 'cam' ? 'Salvar e bipar outro' : 'Salvar'}</button></div></div>`;
+      <div class="row" style="margin-top:10px"><button data-on="CT.fecharItem" style="flex:1">Cancelar</button><button class="pri" id="ctSalvar" style="flex:2">${CT.via === 'cam' ? 'Salvar e bipar outro' : 'Salvar'}</button></div></div>`;
     const soma = () => { const f = num($('#ctF').value) || 0, xx = num($('#ctX').value) || 0, s = num($('#ctS').value) || 0; if (f || s) $('#ctQtd').value = fmt(f * xx + s); };
     ['#ctF', '#ctX', '#ctS'].forEach(s => $(s).oninput = soma);
     $('#ctSalvar').onclick = salvarAtual;
@@ -490,7 +490,7 @@
         <button class="ct-link" data-fd="${esc(i.c)}">Contar por fardo</button></div>
       <input class="ct-n" inputmode="decimal" value="${x ? fmt(x.q) : ''}" placeholder="—" aria-label="Quantidade contada de ${esc(i.d)}">
       <div class="ct-fd hide" data-fdrow="${esc(i.c)}"><input data-k="f" inputmode="numeric" placeholder="0" aria-label="Fardos"> fardos de
-        <input data-k="x" inputmode="numeric" placeholder="un" value="${fd || ''}" aria-label="Unidades por fardo"> + <input data-k="s" inputmode="numeric" placeholder="0" aria-label="Soltas"> soltas</div></div>`;
+        <input data-k="x" inputmode="numeric" placeholder="un" value="${esc(fd || '')}" aria-label="Unidades por fardo"> + <input data-k="s" inputmode="numeric" placeholder="0" aria-label="Soltas"> soltas</div></div>`;
   }
   function desenharLista(){
     desenharSecs();
@@ -557,11 +557,11 @@
       ${semCusto ? `<p class="mut" style="color:var(--amber);margin:0 0 8px">${semCusto} item(ns) contado(s) sem custo na tabela de produtos: o valor do ajuste deles ficou de fora.</p>` : ''}
       <div class="card"><b>Mandar a contagem</b>
         <div class="row" style="margin-top:8px">
-          <button onclick="CT.copiarInv()" style="flex:1">📋 Copiar para o inventário do Avanço</button>
-          <button onclick="CT.copiarCont()" style="flex:1">#CONT para a cotação</button>
-          <button onclick="CT.baixar()" style="flex:1">⬇ Baixar planilha</button></div>
+          <button data-on="CT.copiarInv" style="flex:1">📋 Copiar para o inventário do Avanço</button>
+          <button data-on="CT.copiarCont" style="flex:1">#CONT para a cotação</button>
+          <button data-on="CT.baixar" style="flex:1">⬇ Baixar planilha</button></div>
         <p class="mut" style="margin:8px 0 0">${CT.secRes === 'Todas' ? 'Todas as seções' : 'Só a seção <b>' + esc(CT.secRes) + '</b>'}. Inventário: uma linha por item, <i>código;quantidade contada</i>. Antes de gravar no Avanço, confira a lista.</p>
-        ${faltamSec ? `<div class="row" style="margin-top:10px"><button class="warn" onclick="CT.zerarSecao()" style="flex:1">Terminou a seção? Zerar os ${faltamSec} não contados de ${esc(CT.secRes)}</button></div>` : ''}</div>
+        ${faltamSec ? `<div class="row" style="margin-top:10px"><button class="warn" data-on="CT.zerarSecao" style="flex:1">Terminou a seção? Zerar os ${faltamSec} não contados de ${esc(CT.secRes)}</button></div>` : ''}</div>
       <div class="tabs" id="ctResF">
         <button data-r="div" class="${CT.filtroRes === 'div' ? 'on' : ''}">Com diferença</button>
         <button data-r="todos" class="${CT.filtroRes === 'todos' ? 'on' : ''}">Todos contados</button>
@@ -575,7 +575,7 @@
         : '<div class="mut" style="padding:10px">Nada aqui.</div>'}${totalVer > 300 ? `<p class="mut" style="margin:8px 0 0">Mostrando os 300 maiores de ${totalVer}. A planilha traz todos.</p>` : ''}</div>
       <div class="card"><b>Lista da contagem</b>
         <p class="mut" style="margin:6px 0">${CT.docLista ? 'Lista importada' : 'Lista de 24/11 que veio no app'} · ${R.length} itens · rodada ${esc(rid())}</p>
-        <div class="row"><button onclick="CT.importar()" style="flex:1">Importar nova lista (planilha)</button><button class="warn" onclick="CT.recomecar()" style="flex:1">Recomeçar contagem</button></div>
+        <div class="row"><button data-on="CT.importar" style="flex:1">Importar nova lista (planilha)</button><button class="warn" data-on="CT.recomecar" style="flex:1">Recomeçar contagem</button></div>
         <p class="mut" style="margin:8px 0 0">Planilha: colunas código, descrição e estoque. Opcionais: seção, código de barras e urgente (sim/não). Sem a coluna urgente, estoque negativo conta como urgente.</p></div>`;
     $('#ctResS').onclick = e => { const s = e.target.closest('button')?.dataset.s; if (!s) return; CT.secRes = s; desenharResultado(); };
     $('#ctResF').onclick = e => { const r = e.target.closest('button')?.dataset.r; if (!r) return; CT.filtroRes = r; desenharResultado(); };

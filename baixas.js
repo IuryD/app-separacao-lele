@@ -443,16 +443,16 @@
     $('#title').textContent = CFG.nomeLoja || 'Lelê Supermercados';
     let dt = new Date().toLocaleDateString('pt-BR', {weekday: 'long', day: 'numeric', month: 'long'}); dt = dt.charAt(0).toUpperCase() + dt.slice(1);
     const atalhos = `
-      <div class="card pedido atalho" onclick="go('inicio')"><div class="ic" style="background:#1D1F24"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFD21F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg></div>
+      <div class="card pedido atalho" data-on="go" data-a="inicio"><div class="ic" style="background:#1D1F24"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFD21F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg></div>
         <div style="flex:1"><h3>Separação</h3><div class="mut">Pedidos da Be Honest: separar, conferir e liberar.</div></div><b style="font-size:22px;color:var(--mut)">›</b></div>
-      <div class="card pedido atalho" onclick="go('baixas')"><div class="ic" style="background:#FFE9EA"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A0101A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></div>
+      <div class="card pedido atalho" data-on="go" data-a="baixas"><div class="ic" style="background:#FFE9EA"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A0101A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></div>
         <div style="flex:1"><h3>Perda e uso e consumo</h3><div class="mut">Lançar produto vencido, danificado ou usado na loja.</div></div><b style="font-size:22px;color:var(--mut)">›</b></div>
-      <div class="card pedido atalho" onclick="go('horti')"><div class="ic" style="background:#E3F1E8"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1E7A46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c-4 0-7-3-7-7 0-5 4-8 7-10 3 2 7 5 7 10 0 4-3 7-7 7z"/><path d="M12 21V10"/></svg></div>
+      <div class="card pedido atalho" data-on="go" data-a="horti"><div class="ic" style="background:#E3F1E8"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1E7A46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c-4 0-7-3-7-7 0-5 4-8 7-10 3 2 7 5 7 10 0 4-3 7-7 7z"/><path d="M12 21V10"/></svg></div>
         <div style="flex:1"><h3>Recebimento hortifruti</h3><div class="mut">Pesar a mercadoria que chegou (entra com PIN).</div></div><b style="font-size:22px;color:var(--mut)">›</b></div>`;
-    const hero = extra => `<div class="lele-hero"><div class="lele-logo"><img src="logo-lele-branca.png" alt="Lelê Supermercados" onerror="this.src='logo-lele.png'"></div>
+    const hero = extra => `<div class="lele-hero"><div class="lele-logo"><img src="logo-lele-branca.png" alt="Lelê Supermercados" data-erro="logo-lele.png"></div>
       <div class="oi">${saudacao()}${S.admin ? ', gerente' : ''}!</div><div class="dt">${dt}</div>${extra || ''}</div>`;
 
-    if (!S.admin){ app.innerHTML = hero() + atalhos + (S.mode === 'db' ? `<p class="mut" style="text-align:center"><a href="#" onclick="document.getElementById('modeBadge').click();return false" style="color:var(--mut)">Entrar como gerente</a></p>` : ''); return; }
+    if (!S.admin){ app.innerHTML = hero() + atalhos + (S.mode === 'db' ? `<p class="mut" style="text-align:center"><a href="#" data-on="clicar" data-a="modeBadge" style="color:var(--mut)">Entrar como gerente</a></p>` : ''); return; }
 
     assinarMes(); assinar(); assinarHorti(); carregarProdutos();
     // Be Honest: pick list mais recente
@@ -478,7 +478,7 @@
     const semCusto = mes.filter(b => !custoDe(b)).length;
     const mesNome = hojeD.toLocaleDateString('pt-BR', {month: 'long'});
 
-    app.innerHTML = hero(pend.length ? `<div class="pill" onclick="go('baixas')">⚠ ${pend.length} baixa(s) para lançar no Avanço</div>` : '') + `
+    app.innerHTML = hero(pend.length ? `<div class="pill" data-on="go" data-a="baixas">⚠ ${pend.length} baixa(s) para lançar no Avanço</div>` : '') + `
       <div class="kpis4">
         <div class="kpi g"><div class="l">Be Honest${dia ? ' · ' + dia.slice(8, 10) + '/' + dia.slice(5, 7) : ''}</div><div class="v">${doDia.length} pedido${doDia.length === 1 ? '' : 's'}</div>
           <div class="s">${st.separando} separando · ${st.aguardando} aguardando · ${st.liberado} liberado${st.liberado === 1 ? '' : 's'}</div></div>
@@ -509,7 +509,7 @@
       <div class="scan">
         <div class="row" style="flex-wrap:nowrap">
           <input id="bxScan" inputmode="search" autocomplete="off" placeholder="Bipe ou digite código / nome" style="flex:1">
-          <button class="cam" onclick="abrirCamera()" aria-label="Ler com a câmera"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1D1F24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+          <button class="cam" data-on="camera" aria-label="Ler com a câmera"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1D1F24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg></button>
         </div>
         <div id="scanMsg" class="msg"></div>
       </div>
@@ -546,7 +546,7 @@
           <b style="font-size:18px">${p.un === 'KG' ? 'kg' : 'un'}</b>
         </div>
         <div class="mut" style="margin-top:6px">${BX.tipo === 'PERDA' ? 'Perda' + (BX.motivo ? ' · ' + MOTIVOS[BX.motivo] : ' · <span style="color:var(--red)">escolha o motivo acima</span>') : 'Uso e consumo'}</div>
-        <div class="row" style="margin-top:10px"><button onclick="BX.cancelar()" style="flex:1">Cancelar</button><button class="pri" id="bxSalvar" style="flex:2">Salvar</button></div>
+        <div class="row" style="margin-top:10px"><button data-on="BX.cancelar" style="flex:1">Cancelar</button><button class="pri" id="bxSalvar" style="flex:2">Salvar</button></div>
       </div>`;
       $('#bxSalvar').onclick = salvar;
       $('#bxQtd').onkeydown = e => { if (e.key === 'Enter') salvar(); };
@@ -559,7 +559,7 @@
       const achados = buscarNome(BX.busca, base, 25);
       el.innerHTML = `<div class="card" style="padding:6px">${achados.length ? achados.map((p, i) => `<div class="row" data-i="${i}" style="padding:10px 8px;border-bottom:1px solid var(--line);cursor:pointer;flex-wrap:nowrap"><span style="flex:1">${esc(p.desc)}</span><span class="mut">${esc(p.cod)}</span></div>`).join('')
         : `<div class="mut" style="padding:10px">Nada encontrado.${BX.prods && BX.prods.length ? '' : ' A tabela de produtos ainda não foi importada: só aparecem hortifruti, açougue e padaria.'}</div>`}
-        <div style="padding:8px"><button onclick="BX.semCadastro()" style="width:100%">Não achei — lançar com o nome digitado</button></div></div>`;
+        <div style="padding:8px"><button data-on="BX.semCadastro" style="width:100%">Não achei — lançar com o nome digitado</button></div></div>`;
       el.querySelectorAll('[data-i]').forEach(r => r.onclick = () => { $('#bxScan').value = ''; escolher(achados[+r.dataset.i]); });
       return;
     }
@@ -589,15 +589,15 @@
         <tr><td>Uso e consumo</td><td class="num">${nU}</td><td class="num">${real(vU)}</td></tr></table>
         ${semCod ? `<p class="mut" style="color:var(--amber);margin:6px 0 0">⚠ ${semCod} fora da tabela de produtos (conferir no lançamento).</p>` : ''}
         <div class="row" style="margin-top:8px;justify-content:space-between"><span class="mut">Tabela de produtos: <b>${BX.prods ? BX.prods.length : '…'}</b></span>
-        <button onclick="BX.importar()" style="min-height:36px;padding:6px 12px;font-size:14px">Importar produtos do Avanço</button></div></div>`;
+        <button data-on="BX.importar" style="min-height:36px;padding:6px 12px;font-size:14px">Importar produtos do Avanço</button></div></div>`;
     }
     h += `<div class="cat">${S.admin ? 'Todas as pendentes' : 'Seus lançamentos de hoje'}</div>`;
     if (!minhas.length) h += `<div class="mut" style="padding:8px 2px">Nenhum ainda.</div>`;
     h += minhas.map(b => `<div class="item ${b.tipo === 'PERDA' ? 'falta' : 'and'}">
       <div><div class="d">${esc(b.desc)}</div>
       <div class="e">${fq(b.qtd, b.un)} · ${b.tipo === 'PERDA' ? 'Perda · ' + (MOTIVOS[b.motivo] || '') : 'Uso e consumo'}${S.admin ? ' · ' + esc(b.func) + ' · ' + diaL(b.criadoEm).slice(8, 10) + '/' + diaL(b.criadoEm).slice(5, 7) : ' · ' + horaL(b.criadoEm)}${b.fora ? ' · <span style="color:var(--amber)">fora da tabela</span>' : ''}</div></div>
-      <button class="ghost" onclick="BX.apagar('${b.id}')" aria-label="Apagar" style="color:var(--red)">✕</button></div>`).join('');
-    if (!S.admin) h += `<p class="mut" style="text-align:center;margin-top:14px">Lançando como <b>${esc(BX.func || '—')}</b> · <a href="#" onclick="BX.trocarNome();return false" style="color:var(--blue)">trocar</a></p>`;
+      <button class="ghost" data-on="BX.apagar" data-a="${esc(b.id)}" aria-label="Apagar" style="color:var(--red)">✕</button></div>`).join('');
+    if (!S.admin) h += `<p class="mut" style="text-align:center;margin-top:14px">Lançando como <b>${esc(BX.func || '—')}</b> · <a href="#" data-on="BX.trocarNome" style="color:var(--blue)">trocar</a></p>`;
     el.innerHTML = h;
   }
 
@@ -662,12 +662,12 @@
     const hj = hoje();
     const doDia = [...HZ.mes.values()].filter(e => diaL(e.criadoEm) === hj).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
     const tot = {}; doDia.forEach(e => { const k = e.cod || e.desc; (tot[k] ||= {desc: e.desc, un: e.un, q: 0}); tot[k].q += e.qtd; });
-    let h = `<div class="row" style="margin-bottom:8px"><span class="mut" style="flex:1">Pesando como <b>${esc(quem())}</b></span>${HZ.sess ? `<button onclick="HZ.sair()" style="min-height:36px;padding:6px 12px;font-size:14px">Sair</button>` : ''}</div>`;
+    let h = `<div class="row" style="margin-bottom:8px"><span class="mut" style="flex:1">Pesando como <b>${esc(quem())}</b></span>${HZ.sess ? `<button data-on="HZ.sair" style="min-height:36px;padding:6px 12px;font-size:14px">Sair</button>` : ''}</div>`;
     if (HZ.prod){
       const p = HZ.prod;
       h += `<div class="card" style="border:2px solid var(--green)"><div style="font-weight:700;font-size:18px">${esc(p.desc)}</div><div class="mut">Cód. ${esc(p.cod || p.ean)}</div>
         <div class="row" style="margin-top:10px;flex-wrap:nowrap"><input id="hzQtd" inputmode="decimal" placeholder="${p.un === 'KG' ? 'Peso na balança (ex.: 22,350)' : 'Quantidade'}" style="flex:1;min-width:0;font-size:24px;padding:12px;border-radius:12px;border:2px solid var(--green);background:var(--card);color:var(--ink)"><b style="font-size:18px">${p.un === 'KG' ? 'kg' : 'un'}</b></div>
-        <div class="row" style="margin-top:10px"><button onclick="HZ.cancelar()" style="flex:1">Cancelar</button><button class="pri" id="hzSalvar" style="flex:2">Salvar pesagem</button></div></div>`;
+        <div class="row" style="margin-top:10px"><button data-on="HZ.cancelar" style="flex:1">Cancelar</button><button class="pri" id="hzSalvar" style="flex:2">Salvar pesagem</button></div></div>`;
     } else {
       h += `<input id="hzBusca" inputmode="search" autocomplete="off" placeholder="Buscar outro produto pelo nome ou código" value="${esc(HZ.busca)}" style="width:100%;font-size:17px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:8px">`;
       if (HZ.busca.length >= 2){
@@ -683,13 +683,13 @@
     const tl = Object.values(tot);
     h += tl.length ? `<div class="card" style="padding:8px 10px"><table>${tl.map(t => `<tr><td>${esc(t.desc)}</td><td class="num"><b>${fq(t.q, t.un)}</b></td></tr>`).join('')}</table></div>` : '<div class="mut" style="padding:6px 2px">Nenhuma pesagem hoje.</div>';
     h += doDia.map(e => `<div class="item and"><div><div class="d">${esc(e.desc)}</div><div class="e">${fq(e.qtd, e.un)} · ${esc(e.func)} · ${horaL(e.criadoEm)}</div></div>
-      ${(S.admin || (HZ.sess && e.criadoPor && e.criadoPor === S.uid)) ? `<button class="ghost" onclick="HZ.apagar('${esc(e.id)}')" style="color:var(--red)" aria-label="Apagar">✕</button>` : '<span></span>'}</div>`).join('');
+      ${(S.admin || (HZ.sess && e.criadoPor && e.criadoPor === S.uid)) ? `<button class="ghost" data-on="HZ.apagar" data-a="${esc(e.id)}" style="color:var(--red)" aria-label="Apagar">✕</button>` : '<span></span>'}</div>`).join('');
     if (S.admin){
       h += `<div class="card" style="margin-top:14px"><b>Conferentes com PIN</b>
-        ${HZ.lista.length ? `<table style="margin-top:6px">${HZ.lista.map((p, i) => `<tr><td>${esc(p.nome)}</td><td class="num"><button class="ghost" onclick="HZ.removerPin(${i})" style="color:var(--red);min-height:32px">Remover</button></td></tr>`).join('')}</table>` : '<div class="mut" style="margin:6px 0">Nenhum cadastrado.</div>'}
+        ${HZ.lista.length ? `<table style="margin-top:6px">${HZ.lista.map((p, i) => `<tr><td>${esc(p.nome)}</td><td class="num"><button class="ghost" data-on="HZ.removerPin" data-a="${i}" style="color:var(--red);min-height:32px">Remover</button></td></tr>`).join('')}</table>` : '<div class="mut" style="margin:6px 0">Nenhum cadastrado.</div>'}
         <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input id="hzNome" placeholder="Nome" style="flex:2;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">
         <input id="hzPin" inputmode="numeric" maxlength="4" placeholder="PIN" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">
-        <button class="pri" onclick="HZ.addPin()" style="min-height:40px">Adicionar</button></div></div>`;
+        <button class="pri" data-on="HZ.addPin" style="min-height:40px">Adicionar</button></div></div>`;
     }
     app.innerHTML = h;
     if (HZ.prod){ $('#hzSalvar').onclick = salvarPesagem; const q = $('#hzQtd'); q.onkeydown = e => { if (e.key === 'Enter') salvarPesagem(); }; setTimeout(() => q.focus(), 50); return; }

@@ -78,7 +78,7 @@
     d.id = 'eqLogin';
     d.style.cssText = 'position:fixed;inset:0;z-index:25;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
     d.innerHTML = `<div class="card" style="max-width:400px;width:100%">
-      <div style="text-align:center;margin-bottom:10px"><img src="logo-lele.png" alt="" style="max-height:56px" onerror="this.remove()"></div>
+      <div style="text-align:center;margin-bottom:10px"><img src="logo-lele.png" alt="" style="max-height:56px" data-erro=""></div>
       <b style="font-size:18px">Entrar</b>
       <p class="mut" style="margin:4px 0 12px">Use o usuário e a senha que o gerente te passou.</p>
       <form id="eqLgForm" autocomplete="on">
@@ -175,7 +175,7 @@
       modal(`<b>Acesso criado</b><p>Entregue para <b>${esc(nome)}</b>:</p>
         <div class="card" style="font-size:18px">Usuário: <b>${esc(usuario)}</b><br>Senha: <b>${esc(senha)}</b></div>
         <p class="mut">Anote agora: a senha não aparece de novo. Se esquecer, use "Nova senha".</p>
-        <div class="row" style="justify-content:flex-end"><button class="pri" onclick="closeModal()">OK</button></div>`);
+        <div class="row" style="justify-content:flex-end"><button class="pri" data-on="fechar">OK</button></div>`);
     }catch(e){ toast('Não criei: ' + erroFn(e), 'err'); }
     b.disabled = false; b.textContent = 'Criar acesso';
   }
@@ -187,12 +187,12 @@
     if (tipo === 'senha'){
       const s = senhaAleatoria();
       return confirmar('Criar uma senha nova para ' + p.nome + '? A senha antiga deixa de funcionar.', 'Criar senha', async () => {
-        if (await atualizar(uid, {senha: s}, '')) modal(`<b>Senha nova</b><div class="card" style="font-size:18px">Usuário: <b>${esc(p.usuario)}</b><br>Senha: <b>${esc(s)}</b></div><p class="mut">Anote e entregue.</p><div class="row" style="justify-content:flex-end"><button class="pri" onclick="closeModal()">OK</button></div>`);
+        if (await atualizar(uid, {senha: s}, '')) modal(`<b>Senha nova</b><div class="card" style="font-size:18px">Usuário: <b>${esc(p.usuario)}</b><br>Senha: <b>${esc(s)}</b></div><p class="mut">Anote e entregue.</p><div class="row" style="justify-content:flex-end"><button class="pri" data-on="fechar">OK</button></div>`);
       });
     }
     if (tipo === 'role'){
       modal(`<b>Função de ${esc(p.nome)}</b><select id="eqNovoRole" style="${inp};margin-top:10px">${opcoesRole(p.role)}</select>
-        <div class="row" style="justify-content:flex-end"><button onclick="closeModal()">Cancelar</button><button class="pri" id="eqRoleOk">Salvar</button></div>`);
+        <div class="row" style="justify-content:flex-end"><button data-on="fechar">Cancelar</button><button class="pri" id="eqRoleOk">Salvar</button></div>`);
       $('#eqRoleOk').onclick = () => { const r = $('#eqNovoRole').value; closeModal(); if (r !== p.role) atualizar(uid, {role: r}, 'Função trocada. Vale da próxima vez que o celular dele abrir o app.'); };
     }
   }

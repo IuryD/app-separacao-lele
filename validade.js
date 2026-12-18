@@ -31,7 +31,7 @@
   const dig = s => String(s || '').replace(/\D/g, '');
   const hojeISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const diasAte = iso => { const [a, m, d] = iso.split('-').map(Number); const h = new Date(); return Math.round((new Date(a, m - 1, d) - new Date(h.getFullYear(), h.getMonth(), h.getDate())) / 864e5); };
-  const dataBR = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(2, 4) : '';
+  const dataBR = iso => { if (!iso) return ''; const s = String(iso); return esc(s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(2, 4)); };
   const custoDe = it => { try{ const p = window.BX && BX.porCod && it.cod && BX.porCod.get(it.cod); return (p && p.custo) || it.custo || 0; }catch(e){ return it.custo || 0; } };
   const quem = () => {
     if (S.admin) return 'Gerente';
@@ -158,13 +158,13 @@
     app.innerHTML = `<div id="vdRoot"><div id="vdTop"></div>
       <div class="scan"><div class="row" style="flex-wrap:nowrap">
         <input id="vdScan" inputmode="search" autocomplete="off" placeholder="Bipe ou digite código / nome" style="flex:1">
-        <button class="cam" onclick="abrirCamera()" aria-label="Ler com a câmera"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1D1F24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg></button></div>
+        <button class="cam" data-on="camera" aria-label="Ler com a câmera"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1D1F24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.5"/></svg></button></div>
         <div id="scanMsg" class="msg"></div></div>
       <div id="vdSug" class="vd-sug"></div>
       <div id="vdForm"></div>
       <div class="tabs" id="vdFil">${[['atencao', '⚠ Atenção (até 15 dias)'], ['todos', 'Todos na loja'], ['fim', 'Vendidos / retirados']].map(([k, l]) => `<button data-f="${k}" class="${VD.filtro === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       <div id="vdLista"></div>
-      <p class="mut" style="margin-top:14px">Na reposição, anote o lote que vence primeiro e quantas unidades tem com essa data. Esta aba não lança perda: se retirar o produto, lance a perda na aba <a href="#" onclick="go('baixas');return false" style="color:var(--blue)">Perda</a>.${S.admin ? '' : ' Anotando como <b>' + esc(localStorage.getItem('bx.func') || '—') + '</b> · <a href="#" onclick="VD.trocarNome();return false" style="color:var(--blue)">trocar</a>'}</p>
+      <p class="mut" style="margin-top:14px">Na reposição, anote o lote que vence primeiro e quantas unidades tem com essa data. Esta aba não lança perda: se retirar o produto, lance a perda na aba <a href="#" data-on="go" data-a="baixas" style="color:var(--blue)">Perda</a>.${S.admin ? '' : ' Anotando como <b>' + esc(localStorage.getItem('bx.func') || '—') + '</b> · <a href="#" data-on="VD.trocarNome" style="color:var(--blue)">trocar</a>'}</p>
     </div>`;
     const inp = $('#vdScan');
     inp.onkeydown = e => { if (e.key !== 'Enter') return; const v = inp.value.trim(); if (!v) return; if (/^\d+$/.test(v)){ inp.value = ''; VD.busca = ''; desenharSug(); vdBipar(v, 'leitor'); } else { const s = sugestoes(); if (s.length) escolher(s[0]); } };
@@ -204,7 +204,7 @@
       <input id="vdData" type="date" min="${hojeISO().slice(0, 4) - 1}-01-01" style="width:100%;font-size:20px;font-weight:700;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink)">
       <label class="mut" style="display:block;margin-top:8px">Quantas unidades com essa data</label>
       <div class="row" style="flex-wrap:nowrap"><input id="vdQtd" inputmode="decimal" placeholder="0" style="flex:1;min-width:0;font-size:24px;font-weight:800;text-align:center;padding:12px;border-radius:12px;border:2px solid var(--green);background:var(--card);color:var(--ink)"><b>${p.un === 'KG' ? 'kg' : 'un'}</b></div>
-      <div class="row" style="margin-top:10px"><button onclick="VD.cancelar()" style="flex:1">Cancelar</button><button class="pri" id="vdSalvar" style="flex:2">${VD.via === 'cam' ? 'Salvar e bipar outro' : 'Salvar'}</button></div></div>`;
+      <div class="row" style="margin-top:10px"><button data-on="VD.cancelar" style="flex:1">Cancelar</button><button class="pri" id="vdSalvar" style="flex:2">${VD.via === 'cam' ? 'Salvar e bipar outro' : 'Salvar'}</button></div></div>`;
     $('#vdSalvar').onclick = salvar;
     el.querySelectorAll('input').forEach(i => i.onkeydown = e => { if (e.key === 'Enter'){ if (i.id === 'vdData') $('#vdQtd').focus(); else salvar(); } });
   }
@@ -224,7 +224,7 @@
         <div><div class="d">${esc(i.desc)}</div><div class="m">Vence <b>${dataBR(i.venc)}</b> · ${fmt(i.qtd)} ${i.un === 'KG' ? 'kg' : 'un'}${i.cod ? ' · cód. ' + esc(i.cod) : ''} · ${esc(i.func || '')}</div></div>
         <div class="vd-dias" style="color:${a.cor}">${d < 0 ? Math.abs(d) : d}<small>${d < 0 ? 'dia(s) vencido' : d === 0 ? 'vence hoje' : 'dia(s)'}</small></div>
         <div class="vd-ac" style="background:${a.bg}"><b style="color:${a.cor}">${a.t}</b>${a.s ? esc(a.s) : ''}${c && a.k >= 2 && a.k <= 3 ? ' <span class="mut">· custo ' + real(c) + '</span>' : ''}</div>
-        <div class="vd-bt"><button data-acao="vendido" data-id="${i.id}" style="background:var(--green-bg);border-color:var(--green-bg);color:var(--green);font-weight:600">Vendeu</button><button data-acao="retirado" data-id="${i.id}" style="background:var(--red-bg);border-color:var(--red-bg);color:#A0101A;font-weight:600">Retirei</button>${S.admin ? `<button data-acao="apagar" data-id="${i.id}" style="flex:0 0 auto;padding:0 12px" aria-label="Apagar">✕</button>` : ''}</div></div>`;
+        <div class="vd-bt"><button data-acao="vendido" data-id="${esc(i.id)}" style="background:var(--green-bg);border-color:var(--green-bg);color:var(--green);font-weight:600">Vendeu</button><button data-acao="retirado" data-id="${esc(i.id)}" style="background:var(--red-bg);border-color:var(--red-bg);color:#A0101A;font-weight:600">Retirei</button>${S.admin ? `<button data-acao="apagar" data-id="${esc(i.id)}" style="flex:0 0 auto;padding:0 12px" aria-label="Apagar">✕</button>` : ''}</div></div>`;
     }).join('');
   }
 
