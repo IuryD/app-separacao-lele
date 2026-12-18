@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import {initializeTestEnvironment, assertFails, assertSucceeds} from '@firebase/rules-unit-testing';
 import {doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, collection, getDocs, query, where, serverTimestamp, Timestamp} from 'firebase/firestore';
 
-const regras = fs.readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+const regras = fs.readFileSync(new URL('../dist/firestore.rules', import.meta.url), 'utf8');
 const fechar = r => r.replace('function trocaAberta() { return true; }', 'function trocaAberta() { return false; }');
 assert.ok(fechar(regras) !== regras, 'firestore.rules precisa ter a linha trocaAberta() { return true; }');
 
@@ -40,6 +40,9 @@ async function semear(env){
     await setDoc(doc(f, 'config', 'separacao'), {nFardo: 2});
     await setDoc(doc(f, 'config', 'custosHorti'), {custos: {209: 5.1}});
     await setDoc(doc(f, 'config', 'pinsHorti'), {lista: []});
+    await setDoc(doc(f, 'config', 'rapidos'), {txt: '209|TOMATE KG|KG|H'});
+    await setDoc(doc(f, 'config', 'rapidosCusto'), {custos: {209: 5.1}});
+    await setDoc(doc(f, 'config', 'marcasExtra'), {marcas: {}});
     await setDoc(doc(f, 'financeiro', 't1'), {valor: 100});
     await setDoc(doc(f, 'baixas', 'b-sep'), {status: 'pendente', criadoPor: 's1', custo: 0, criadoTs: Timestamp.now()});
     await setDoc(doc(f, 'baixas', 'b-velha'), {status: 'pendente', criadoPor: 's1', custo: 0, criadoTs: Timestamp.fromMillis(Date.now() - 3600e3)});
@@ -77,6 +80,11 @@ test('separador: não vê custo, preço, financeiro nem PINs', async () => {
   await assertFails(getDoc(doc(f, 'config', 'custosHorti')));
   await assertFails(getDoc(doc(f, 'config', 'pinsHorti')));
   await assertSucceeds(getDoc(doc(f, 'config', 'separacao')));
+  // botões rápidos e marcas: a equipe vê; o custo dos botões, não (Etapa 6)
+  await assertSucceeds(getDoc(doc(f, 'config', 'rapidos')));
+  await assertSucceeds(getDoc(doc(f, 'config', 'marcasExtra')));
+  await assertFails(getDoc(doc(f, 'config', 'rapidosCusto')));
+  await assertFails(setDoc(doc(f, 'config', 'rapidos'), {txt: 'x'}));
   await assertFails(getDoc(doc(f, 'financeiro', 't1')));
   await assertFails(getDocs(collection(f, 'historico')));
   // baixas: só as próprias (a do gerente tem custo)

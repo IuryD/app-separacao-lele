@@ -1,5 +1,5 @@
 /* =====================================================================
-   Lelê Supermercados — Contagem de estoque (itens defasados)
+   App de separação — Contagem de estoque (itens defasados)
    Módulo extra do app. Carregado depois de baixas.js:
    <script src="contagem.js"></script>
 
@@ -557,10 +557,10 @@
       ${semCusto ? `<p class="mut" style="color:var(--amber);margin:0 0 8px">${semCusto} item(ns) contado(s) sem custo na tabela de produtos: o valor do ajuste deles ficou de fora.</p>` : ''}
       <div class="card"><b>Mandar a contagem</b>
         <div class="row" style="margin-top:8px">
-          <button data-on="CT.copiarInv" style="flex:1">📋 Copiar para o inventário do Avanço</button>
+          <button data-on="CT.copiarInv" style="flex:1">📋 Copiar para o inventário do ${esc(TX.erp)}</button>
           <button data-on="CT.copiarCont" style="flex:1">#CONT para a cotação</button>
           <button data-on="CT.baixar" style="flex:1">⬇ Baixar planilha</button></div>
-        <p class="mut" style="margin:8px 0 0">${CT.secRes === 'Todas' ? 'Todas as seções' : 'Só a seção <b>' + esc(CT.secRes) + '</b>'}. Inventário: uma linha por item, <i>código;quantidade contada</i>. Antes de gravar no Avanço, confira a lista.</p>
+        <p class="mut" style="margin:8px 0 0">${CT.secRes === 'Todas' ? 'Todas as seções' : 'Só a seção <b>' + esc(CT.secRes) + '</b>'}. Inventário: uma linha por item, <i>código;quantidade contada</i>. Antes de gravar no ${esc(TX.erp)}, confira a lista.</p>
         ${faltamSec ? `<div class="row" style="margin-top:10px"><button class="warn" data-on="CT.zerarSecao" style="flex:1">Terminou a seção? Zerar os ${faltamSec} não contados de ${esc(CT.secRes)}</button></div>` : ''}</div>
       <div class="tabs" id="ctResF">
         <button data-r="div" class="${CT.filtroRes === 'div' ? 'on' : ''}">Com diferença</button>
@@ -636,11 +636,11 @@
   };
   CT.copiarInv = () => { const R = linhasRes().filter(r => r.q != null); if (!R.length){ toast('Nada contado ainda.', 'warn'); return; } copiar(R.map(r => r.c + ';' + fmt(r.q)).join('\n')); };
   CT.copiarCont = () => { const R = linhasRes().filter(r => r.q != null); if (!R.length){ toast('Nada contado ainda.', 'warn'); return; }
-    copiar(`*Contagem Lelê Supermercados*\nData: ${new Date().toLocaleString('pt-BR')}\nItens contados: ${R.length}\n\n#CONT|${R.map(r => r.c + '=' + r.q).join(';')}|FIM`); };
+    copiar(`*Contagem ${CFG.nomeLoja || ''}*\nData: ${new Date().toLocaleString('pt-BR')}\nItens contados: ${R.length}\n\n#CONT|${R.map(r => r.c + '=' + r.q).join(';')}|FIM`); };
   CT.baixar = () => {
     const rows = linhasRes().map(r => ({Codigo: r.c, Descricao: r.d, EAN: r.ean || '', Secao: r.g, Urgente: r.p === 1 ? 'SIM' : '', Sistema: r.s, Contado: r.q, Diferenca: r.dif, Custo: r.cu || '', Ajuste: r.dif != null && r.cu ? +r.val.toFixed(2) : '', Quem: r.func, Quando: dataBR(r.t)}));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Contagem');
-    XLSX.writeFile(wb, 'contagem-lele-' + rid() + '.xlsx');
+    XLSX.writeFile(wb, 'contagem-' + (CFG.loja || 'loja') + '-' + rid() + '.xlsx');
   };
   CT.importar = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = '.xlsx,.xls,.csv'; i.onchange = () => i.files[0] && importarLista(i.files[0]).catch(e => toast('Erro ao importar: ' + e.message, 'err')); i.click(); };
   CT.recomecar = () => confirmar('Começar uma contagem nova com a mesma lista? As quantidades contadas até agora deixam de aparecer (baixe a planilha antes, se quiser guardar).', 'Recomeçar', async () => {
@@ -652,7 +652,7 @@
   /* ---------- Atalho no painel do gerente ---------- */
   function cartaoMenu(){
     const app = $('#app'); if (!app || app.querySelector('#ctAtalho')) return;
-    const ats = app.querySelectorAll('.atalho'); if (!ats.length) return;
+    const ats = app.querySelectorAll('.atalho'); if (!ats.length || !modOn('contagem')) return;
     assinar();
     const p = progresso();
     const d = document.createElement('div');

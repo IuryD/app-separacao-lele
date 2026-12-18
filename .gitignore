@@ -1,6 +1,7 @@
 node_modules/
 *-debug.log
 .firebase/
-functions/.env.local
+dist/
+functions/.env.*
+!functions/.env.demo-separacao
 functions/.runtimeconfig.json
-functions/.env.separacao-lele

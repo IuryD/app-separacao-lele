@@ -1,5 +1,36 @@
 APP DE SEPARAÇÃO DE PEDIDOS – PASSO A PASSO
 
+v63 (18/12/2026, projeto Segurança, branch "seguranca", cache separacao-v63) — ETAPA 6: pronto para vários clientes (opção A)
+- Cada cliente = um projeto Firebase próprio. Tudo que é do Lelê saiu do código e foi para clientes/lele/ (ver clientes/LEIA-ME.txt):
+  config.js, logos (agora logo.png e logo-branca.png), ícones, manifest.json, cliente.json (projeto, loja, gerentes) e migracao.js.
+- Novo comando: node ferramentas/montar.mjs lele  -> monta dist/site + dist/firestore.rules + functions/.env.separacao-lele.
+  O firestore.rules da raiz virou MODELO (marcadores __LOJA__, __GERENTES_ANTIGOS__, __TROCA__). O que se publica é dist/firestore.rules.
+- Publicação passa a ser pelo Firebase Hosting (firebase.json > hosting), endereço https://separacao-lele.web.app,
+  com cabeçalhos de segurança (nosniff, referrer, frame-ancestors, permissions-policy). O GitHub Pages deixa de ser usado.
+  .firebaserc sem projeto padrão: todo deploy precisa dizer --project (evita publicar no cliente errado).
+- Dados do Lelê que estavam escritos no código agora ficam no BANCO (carga única do migracao.js, feita pelo 1º gerente que abrir o app):
+  botões rápidos de Perda/Hortifruti -> config/rapidos (equipe lê, sem custo) + config/rapidosCusto (só gerente);
+  marcas do óleo (Soya/Veleiro/Liza) -> config/marcasExtra; NFs 246–329 da Be Honest -> financeiro (como já era, flag finSeedNf329).
+  Gerente edita os botões em Perda e uso e consumo > "Botões rápidos". Depois de conferir no console que config/rapidos existe,
+  apagar clientes/lele/migracao.js e montar/publicar de novo.
+- Textos da tela vêm do config.js: textos.loja ("Lelê"), textos.cliente ("Be Honest"), textos.erp ("Avanço").
+  Partes do app podem ser desligadas por cliente: config.js > modulos (somem do menu e não abrem pelo endereço).
+  Data de corte do Financeiro (04/12/2026) agora em config.js > financeiro.desde.
+- Correção de segurança achada no teste: logo ao abrir, antes de ler a função no servidor, o app tratava a pessoa como gerente
+  por um instante. Agora ninguém é gerente até a função chegar (S.funcaoOk).
+- Testes: 20 passando (regras montadas para o Lelê; novo: equipe lê botões rápidos e marcas, não lê o custo nem grava).
+  Teste no navegador servindo dist/site: carga única gravou 105 botões, 58 custos, marcas e 83 NFs; equipe vê os botões sem custo;
+  gerente vê com custo; módulo desligado some do menu.
+- ORDEM PARA PUBLICAR (nada disso foi feito; só com aprovação):
+  1) Blaze + deploy das functions (etapas 1 e 2).  2) montar + deploy do hosting -> separacao-lele.web.app.
+  3) Liberar o endereço novo: apiKey (SEGURANCA-CONSOLE parte C), domínios do reCAPTCHA e Authentication > Domínios autorizados.
+  4) Abrir o endereço novo em cada celular e instalar de novo (o app instalado do github.io não muda sozinho de endereço).
+     Antes, no app antigo, conferir que não há nada esperando internet: o que fica só no celular (login, nome, tabela guardada)
+     não passa de um endereço para o outro; o que está no banco aparece igual. Cada pessoa entra de novo com usuário e senha.
+  5) Gerente abre Perda, Hortifruti, Notas e Financeiro uma vez (produtosBase, PINs, botões rápidos, marcas).
+  6) Publicar as regras (dist/firestore.rules).  7) Só então: merge na main, repositório privado e desligar o GitHub Pages.
+  ATENÇÃO: não dar merge na main antes do passo 2 — o GitHub Pages publica a raiz, que agora não tem config.js nem logos.
+
 (18/12/2026, projeto Segurança, branch "seguranca", sem mudança no app/cache) — ETAPA 5: guia do console
 - Arquivo novo SEGURANCA-CONSOLE.txt: o que clicar no Firebase e no Google Cloud, na ordem:
   B) alerta de gastos (R$ 20/mês, avisa em 50/90/100% e na previsão) — logo que ligar o Blaze;

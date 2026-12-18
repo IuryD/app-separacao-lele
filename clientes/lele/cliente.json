@@ -1,0 +1,12 @@
+{
+  "_leia": "Dados do cliente usados por ferramentas/montar.mjs (não vão para o site). Ver clientes/LEIA-ME.txt.",
+  "nome": "Lelê Supermercados",
+  "projeto": "separacao-lele",
+  "loja": "lele",
+  "troca": true,
+  "_troca": "true = período de troca para login por funcionário (anônimo ainda trabalha como equipe). Mudar junto com config.js > transicao.anonimo.",
+  "gerentesAntigos": ["iury707@gmail.com", "alessandro.segismundo1990@gmail.com"],
+  "_gerentesAntigos": "E-mails que eram gerente antes do login por funcionário. Só valem durante a troca. Cliente novo: deixe [].",
+  "gerentesIniciais": ["iury707@gmail.com", "alessandro.segismundo1990@gmail.com"],
+  "_gerentesIniciais": "E-mails (confirmados) que viram gerente sozinhos na primeira vez que entram (função gerenteInicial). É assim que o primeiro gerente de um cliente novo nasce."
+}

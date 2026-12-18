@@ -1,5 +1,5 @@
 /* =====================================================================
-   Lelê Supermercados — Validade (controle de vencimento na gôndola)
+   App de separação — Validade (controle de vencimento na gôndola)
    Módulo extra do app. Carregado depois de contagem.js:
    <script src="validade.js"></script>
 
@@ -234,7 +234,7 @@
   /* ---------- Atalho na tela inicial (equipe e gerente) ---------- */
   function cartaoMenu(){
     const app = $('#app'); if (!app || app.querySelector('#vdAtalho')) return;
-    const ats = app.querySelectorAll('.atalho'); if (!ats.length) return;
+    const ats = app.querySelectorAll('.atalho'); if (!ats.length || !modOn('validade')) return;
     assinar();
     const r = resumo(), urg = r.venc + r.d3;
     const d = document.createElement('div');

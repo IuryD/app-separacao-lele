@@ -1,9 +1,11 @@
 rules_version = '2';
 // Regras de segurança do banco (Firebase > Firestore Database > Regras).
+// MODELO: tem marcadores (LOJA, GERENTES_ANTIGOS e TROCA, entre dois sublinhados) e não serve para colar no console.
+// rode "node ferramentas/montar.mjs <cliente>" e use dist/firestore.rules (já preenchido para o cliente).
 // Etapa 3 da segurança (v61): tudo fechado por LOJA e FUNÇÃO, com campos, tipos e tamanhos conferidos.
 //
 // Quem é quem (vem do login, gravado pelas Cloud Functions — ver functions/index.js):
-//   request.auth.token.loja  = 'lele'
+//   request.auth.token.loja  = código da loja do cliente (clientes/<cliente>/cliente.json > loja)
 //   request.auth.token.role  = gerente | separador | recebimento | caixa
 //
 // >>> TROCA PARA LOGIN POR FUNCIONÁRIO <<<
@@ -13,12 +15,12 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function trocaAberta() { return true; }
+    function trocaAberta() { return __TROCA__; }
 
     // ---------- Quem está pedindo ----------
     function logado() { return request.auth != null; }
     function uid() { return request.auth.uid; }
-    function daLoja() { return logado() && request.auth.token.get('loja', '') == 'lele'; }
+    function daLoja() { return logado() && request.auth.token.get('loja', '') == '__LOJA__'; }
     function role() { return daLoja() ? request.auth.token.get('role', '') : ''; }
     function anonTroca() {
       return trocaAberta() && logado() && request.auth.token.firebase.sign_in_provider == 'anonymous';
@@ -26,7 +28,7 @@ service cloud.firestore {
     // Gerente antigo (e-mail da lista, confirmado): só durante a troca.
     function gerenteAntigo() {
       return trocaAberta() && logado() && request.auth.token.get('email_verified', false) == true
-        && request.auth.token.get('email', '').lower() in ['iury707@gmail.com', 'alessandro.segismundo1990@gmail.com'];
+        && request.auth.token.get('email', '').lower() in __GERENTES_ANTIGOS__;
     }
     function gerente() { return role() == 'gerente' || gerenteAntigo(); }
     function funcionario() { return gerente() || role() in ['separador', 'recebimento', 'caixa'] || anonTroca(); }
@@ -113,11 +115,12 @@ service cloud.firestore {
 
     // =================== Configurações ===================
     // geral (preços e descontos da Be Honest), custosHorti (custo do dia), notasSync...: só o gerente.
-    // A equipe lê só: separacao (nFardo), deparaVer e a lista da contagem.
+    // A equipe lê só: separacao (nFardo), deparaVer, a lista da contagem, rapidos (botões sem custo) e marcasExtra.
+    // rapidosCusto (custo dos botões rápidos) é só do gerente.
     // pinsHorti / pinsNotas (listas antigas de PIN): ninguém lê.
     match /config/{id} {
       allow read: if gerente() && !(id in ['pinsHorti', 'pinsNotas'])
-        || funcionario() && (id in ['separacao', 'deparaVer', 'contagemLista'] || id.matches('contagemLista_p[0-9]+'));
+        || funcionario() && (id in ['separacao', 'deparaVer', 'contagemLista', 'rapidos', 'marcasExtra'] || id.matches('contagemLista_p[0-9]+'));
       allow write: if gerente();
     }
 

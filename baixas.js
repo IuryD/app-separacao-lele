@@ -1,5 +1,5 @@
 /* =====================================================================
-   Lelê Supermercados — Perda e Uso e consumo
+   App de separação — Perda e Uso e consumo
    Módulo extra do app de separação. Carregado depois do script principal:
    <script src="baixas.js"></script>  (logo antes de </body> no index.html)
 
@@ -14,113 +14,68 @@
 (function(){
   if (typeof S === 'undefined' || typeof render !== 'function') return;
 
-  // Produtos sem código de barras (hortifruti, açougue, padaria) — botões rápidos.
-  // cod|descrição|unidade|grupo  (H = hortifruti, A = açougue, P = padaria)
-  const RAPIDOS = `209|TOMATE KG|KG|H
-207|BANANA NANICA KG|KG|H
-206|BANANA PRATA KG|KG|H
-208|BANANA TERRA KG|KG|H
-215|CEBOLA KG|KG|H
-6547|CEBOLA ROXA KG|KG|H
-210|BATATA MONALISA KG|KG|H
-213|LIMAO THAITI KG|KG|H
-212|LARANJA RIO KG|KG|H
-7227|MACA NACIONAL KG|KG|H
-217|ABOBORA CABOTIA KG|KG|H
-234|MARACUJA KG|KG|H
-231|PIMENTAO VERDE KG|KG|H
-552|PEPINO JAPONES KG|KG|H
-200|REPOLHO VERDE KG|KG|H
-214|CHUCHU KG|KG|H
-224|CENOURA KG|KG|H
-296|MAMAO FORMOSA KG|KG|H
-235|MELANCIA KG|KG|H
-226|COCO SECO KG|KG|H
-268|GENGIBRE KG|KG|H
-250|BATATA DOCE KG|KG|H
-96549|GOIABA KG|KG|H
-3650|PIMENTA DE CHEIRO PCT|UN|H
-6546|BROCOLIS JAPONES UN|UN|H
-6559|TOMATE CEREJA BD|UN|H
-295|MORANGO BD|UN|H
-27101|UVA SEM SEMENTE BDJ|UN|H
-7608|VAGEM BDJ|UN|H
-7016|JILO BD|UN|H
-3250|MILHO VERDE BD|UN|H
-221|FOLHAS DIVERSAS|UN|H
-16|ACEM ESPECIAL KG|KG|A
-265|FILE PEITO KG|KG|A
-160|MUSCULO DIANT KG|KG|A
-69|SALSICHA HOT DOG KG|KG|A
-5054|QUEIJO MEIA CURA KG|KG|A
-5043|PAO FRANCES KG|KG|P
-5070|SALGADO FESTA KG|KG|P
-5083|TORRADA KG|KG|P
-5038|PAO DE HAMBURGUER PCT|UN|P
-5044|PAO HOTDOG PCT|UN|P
-5048|PAO PROMOCAO PCT|UN|P
-5052|PUDIM LEITE PEDACO|UN|P
-5019|BOLO REDONDO SABORES|UN|P
-5096|BOLO EM TIRA CENOURA PROMO|UN|P
-5085|SALGADO PROMO 1UN|UN|P
-79189|PANO XADREZ DISTR BC 45X65CM|UN|L|4.90
-21385|VASSOURA LAVA TUDO|UN|L|15.52
-30140|VASSOURA SUPER PELO PLUS COM CAPA MENDONÇA|UN|L|14.22
-89219|AGUA SANIT Q BOA 5L|UN|L|12.89
-102973|LIMPA FORNO PASTA SOL 230G|UN|L|9.98
-92286|ALCOOL LIQ SOL 1L 46%|UN|L|5.59
-90173|LIMP VEJA 500ML MULTI USO|UN|L|3.30
-1416|DETERG LIQ YPE 500ML MACA|UN|L|2.03
-91341|DETERG LIQ AZULIM 500ML CITRUS|UN|L|1.90
-91400|DETERG LIQ AZULIM 500ML CLEAR|UN|L|1.90
-96092|BRILHA ALUMINIO ESTRELA 500ML LIMAO|UN|L|2.28
-94420|BRILHA ALUMINIO ESTRELA 500ML TRAD|UN|L|2.28
-29885|SABAO ESTRELA ECONOMICO UNIT 180GR|UN|L|1.31
-57207|ESPONJA LIMP TININDO UN|UN|L|1.00
-93722|PAPEL HIG PALOMA 4X30M PERF|UN|L|2.89
-30900|TOALHA PAPEL SNOB CLASSICA 120FLS 2X1UN|UN|L|4.79
-101565|PAPEL TOALHA MAXIN STYLUS BCA 2X50 UN|UN|L|3.49
-27555|CR DENTAL BIANCO 70G SUPERMINT|UN|L|1.99
-45705|OLEO SOJA SOYA 900ML PET|UN|C|6.19
-91633|LEITE PORTO ALEGRE 1L INTEGRAL|UN|C|4.79
-94534|LEITE ITALAC 1L INTEGRAL TM|UN|C|4.79
-108289|CAFE TORRADO E MOIDO ALPINOPOLIS 500G|UN|C|8.95
-974|ACUCAR REFINADO UNIAO 1KG|UN|C|3.60
-97343|ACUCAR CORURIPE 5KG|UN|C|10.90
-7678|ACUCAR DEMERARA DA BARRA 1KG|UN|C|4.11
-56480|SAL REF MARLIN 1KG|UN|C|1.70
-58890|OVOS ONAKADO VERMELHO 10X1|UN|C|8.90
-104772|OVO CODORNA SOL NASCENTE 30UN|UN|C|6.00
-7892|MILHO VERDE MINAS 200G SACHET|UN|C|2.64
-3275|PREDILECTA MILHO EM CONSERVA 170G|UN|C|2.58
-108588|MILHO SELETA PREDILECTA 170G SACHE|UN|C|2.71
-22779|AZEIT VERDE TOZZI 80G FATIADA SACHE|UN|C|2.97
-27998|EXT TOMATE ELEFANTE 300G POTE|UN|C|5.40
-33685|MAIONESE QUERO 200G SACHET|UN|C|2.59
-108644|MOSTARDA AMARELA HEMMER 700G|UN|C|13.49
-2990|BATATA PALHA SELECAO 150G|UN|C|5.29
-1835|CALDO KNORR 114G GALINHA|UN|C|3.19
-2029|TEMP SAZON 60G VERMELHO|UN|C|4.78
-32425|TEMP SAZON 60G NORDESTE|UN|C|4.78
-1626|COLORIFICO SINHA 500G|UN|C|4.38
-90967|CANELA EM CASCA FA 30G|UN|C|5.13
-85219|VINAGRE CASTELO 750ML LIMAO|UN|C|8.15
-1333|TRIGO QUIBE PACHA 500G|UN|C|4.49
-30585|ABACAXI EM CALDALATA 400 GRS TOZZI|UN|C|14.78
-25051|HAMBURG FRIBOI 56G BOVINO|UN|C|1.47
-24932|HAMBUR FRIBOI 56G AVES E BOVINO|UN|C|1.03
-1927|REFRI MINEIRO GUARANA 2L|UN|C|6.08
-31574|REFRI IT 2L GUARANA|UN|C|5.50
-26033|REFR FRESH 15G ABACAXI|UN|C|1.02
-31332|FRISCO ABACAXI 18G|UN|C|0.71
-108931|COPO DESC. PLASTICO 180ML TRANSLUCIDO|UN|C|1.80
-41580|CANETA BIC - AZUL|UN|E|0.71
-76856|CANETA BIC VERMELHO|UN|E|0.56
-108922|STARSCHOOL CADERNO COSTURADO UNIVERSITARIO CD 80F|UN|E|8.07
-86762|FITA EMPAC SCOTH TRANSP 45MM X 45M|UN|E|4.13
-52906|PILHA PANASONIC AAA 2UN|UN|E|6.75
-28854|PARAFUSO C/BUCHA N-08|UN|E|2.85
-103763|U.PROCESSADOR MANUAL 3 LAMINAS 500ML|UN|E|16.15`.split('\n').map(l => { const [cod, desc, un, g, c] = l.split('|'); return {cod, desc, un, g, ean: '', custo: +c || 0}; });
+  // Botões rápidos: produtos sem código de barras (hortifruti, açougue, padaria) e os mais usados no uso e consumo.
+  // Etapa 6 (cliente fora do código): a lista vem do banco, config/rapidos (sem custo; a equipe lê) e o custo de
+  // config/rapidosCusto (só o gerente lê). Gerente edita em Perda e uso e consumo > "Botões rápidos".
+  // Carga inicial: clientes/<cliente>/migracao.js (o primeiro gerente que abrir o app grava no banco).
+  const RAPIDOS = [];      // {cod, desc, un, g, ean, custo}
+  let APELIDO = [];        // [[RegExp, cod]] busca por nome: "ALFACE" -> código
+  const linhasRapidos = txt => String(txt || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const [cod, desc, un, g, c] = l.split('|').map(x => (x || '').trim());
+    return {cod: cod.slice(0, 20), desc: desc.slice(0, 120).toUpperCase(), un: un === 'KG' ? 'KG' : 'UN', g: (g || '').slice(0, 1).toUpperCase(), ean: '', custo: +String(c || '').replace(',', '.') || 0};
+  }).filter(p => p.cod && p.desc);
+  function definirRapidos(d){
+    const custos = BX.custoRapidos || {};
+    RAPIDOS.length = 0;
+    linhasRapidos(d && d.txt).forEach(p => { p.custo = +custos[p.cod] || 0; RAPIDOS.push(p); });
+    APELIDO = [];
+    for (const a of (d && Array.isArray(d.apelidos) ? d.apelidos : [])){ try{ APELIDO.push([new RegExp(a.re), String(a.cod)]); }catch(e){} }
+    aplicarCustosHorti();
+    BX.prods = null;   // refaz os índices de produto (os botões entram em porCod)
+    if (['menu', 'baixas', 'horti'].includes(S.view)) render();
+  }
+  function assinarRapidos(){
+    if (BX.subR || !S.db || !S.funcaoOk) return;   // só depois de saber a função de quem entrou (custo é só do gerente)
+    BX.subR = true;
+    if (S.admin) S.db.collection('config').doc('rapidosCusto').onSnapshot(d => { if (!S.admin) return; BX.custoRapidos = (d.exists && d.data().custos) || {}; definirRapidos(BX.rapidosDoc); }, () => {});
+    S.db.collection('config').doc('rapidos').onSnapshot(d => {
+      BX.rapidosDoc = d.exists ? d.data() : null; definirRapidos(BX.rapidosDoc);
+      if (!d.exists && !d.metadata.fromCache) semearCliente();
+    }, () => {});
+  }
+  // Carga única do cliente (migracao.js) — só o gerente, só se ainda não estiver no banco.
+  async function semearCliente(){
+    const M = window.MIGRACAO; if (!M || !S.admin || BX.semeou) return; BX.semeou = true;
+    try{
+      const b = S.db.batch(), em = new Date().toISOString();
+      if (M.rapidos){
+        const L = linhasRapidos(M.rapidos);
+        b.set(S.db.collection('config').doc('rapidos'), {txt: L.map(p => [p.cod, p.desc, p.un, p.g].join('|')).join('\n'),
+          apelidos: (M.apelidos || []).map(([re, cod]) => ({re, cod})), em});
+        b.set(S.db.collection('config').doc('rapidosCusto'), {custos: Object.fromEntries(L.filter(p => p.custo > 0).map(p => [p.cod, p.custo])), em});
+      }
+      const me = await S.db.collection('config').doc('marcasExtra').get();
+      if (M.marcasExtra && !me.exists) b.set(S.db.collection('config').doc('marcasExtra'), {marcas: M.marcasExtra, em});
+      await b.commit();
+      toast('Dados do cliente gravados no banco (botões rápidos e marcas).', 'ok');
+    }catch(e){ BX.semeou = false; console.warn('semearCliente', e); }
+  }
+  // Gerente: editar os botões rápidos (uma linha por botão: código|descrição|KG ou UN|grupo|custo)
+  function editarRapidos(){
+    if (!S.admin) return;
+    const txt = RAPIDOS.map(p => [p.cod, p.desc, p.un, p.g, p.custo ? String(p.custo).replace('.', ',') : ''].join('|')).join('\n');
+    modal(`<b>Botões rápidos</b><p class="mut">Uma linha por botão: <b>código|descrição|KG ou UN|grupo|custo</b>.<br>Grupos: H hortifruti, A açougue, P padaria (perda) · L limpeza, C copa e cozinha, E escritório (uso e consumo). O custo só o gerente vê.</p>
+      <textarea id="rpTxt" style="min-height:260px">${esc(txt)}</textarea>
+      <div class="row" style="margin-top:10px;justify-content:flex-end"><button data-on="fechar">Cancelar</button><button class="pri" id="rpOk">Salvar</button></div>`);
+    $('#rpOk').onclick = async () => {
+      const L = linhasRapidos($('#rpTxt').value);
+      if (!L.length){ toast('Nenhuma linha válida.', 'err'); return; }
+      const em = new Date().toISOString(), b = S.db.batch();
+      b.set(S.db.collection('config').doc('rapidos'), {txt: L.map(p => [p.cod, p.desc, p.un, p.g].join('|')).join('\n'), em}, {merge: true});
+      b.set(S.db.collection('config').doc('rapidosCusto'), {custos: Object.fromEntries(L.filter(p => p.custo > 0).map(p => [p.cod, p.custo])), em});
+      try{ await b.commit(); closeModal(); toast(L.length + ' botões salvos.', 'ok'); }catch(e){ toast('Não salvou: ' + (e.code || e.message), 'err'); }
+    };
+  }
   const GRUPOS = {H: '🥬 Hortifruti', A: '🥩 Açougue', P: '🥖 Padaria'};
   const GRUPOS_USO = {L: '🧽 Limpeza', C: '☕ Copa e cozinha', E: '📎 Escritório e outros'};
   const MOTIVOS = {VENCIDO: 'Vencido', DANIFICADO: 'Danificado'};
@@ -137,6 +92,7 @@
     func: localStorage.getItem('bx.func') || ''
   };
   window.BX = BX;
+  BX.editarRapidos = editarRapidos;
 
   const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : 0; };
   const fq = (q, un) => un === 'KG' ? String(+(+q).toFixed(3)).replace('.', ',') + ' kg' : String(+q).replace('.', ',') + ' un';
@@ -185,6 +141,7 @@
   }
   const ckTxt = () => S.admin ? 'bx.prodTxt' : 'bx.baseTxt', ckEm = () => S.admin ? 'bx.prodEm' : 'bx.baseEm';
   async function carregarProdutos(forcar){
+    assinarRapidos();
     if (S.admin) assinarCustosHorti();
     // celular que deixou de ser do gerente: apaga a cópia com custo
     if (!S.admin){ try{ localStorage.removeItem('bx.prodTxt'); localStorage.removeItem('bx.prodEm'); }catch(e){} }
@@ -326,8 +283,6 @@
     d = String(d || '').trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' '); if (!d) return null;   // sem acento: "FILÉ PEITO" acha "FILE PEITO KG"
     const r = BX.porDesc.get(d) || BX.porDesc.get(d + ' KG') || BX.porDesc.get(d.replace(/ KG$/, '')) || RAPIDOS.find(x => x.desc === d || x.desc === d + ' KG');
     if (r) return r;
-    // Apelidos confirmados pelo gerente: alface (qualquer tipo) = 221 FOLHAS DIVERSAS
-    const APELIDO = [[/^ALFACE\b/, '221'], [/^OVOS?( BRANCOS?| VERMELHOS?)?( UN| UNID| UNIDADE| AVULSO)?$/, '333']];
     for (const [re, cod] of APELIDO) if (re.test(d)) { const x = BX.porCod.get(cod) || RAPIDOS.find(y => y.cod === cod); if (x) return x; }
     // Nome curto de hortifruti/padaria/açougue (ex.: "BROCOLIS" -> BROCOLIS JAPONES UN): só se houver um botão que começa assim
     const ini = RAPIDOS.filter(x => x.desc.startsWith(d + ' '));
@@ -440,19 +395,22 @@
   function saudacao(){ const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; }
 
   function renderMenu(app){
-    $('#title').textContent = CFG.nomeLoja || 'Lelê Supermercados';
+    $('#title').textContent = CFG.nomeLoja || 'Separação';
     let dt = new Date().toLocaleDateString('pt-BR', {weekday: 'long', day: 'numeric', month: 'long'}); dt = dt.charAt(0).toUpperCase() + dt.slice(1);
     const atalhos = `
       <div class="card pedido atalho" data-on="go" data-a="inicio"><div class="ic" style="background:#1D1F24"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FFD21F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg></div>
-        <div style="flex:1"><h3>Separação</h3><div class="mut">Pedidos da Be Honest: separar, conferir e liberar.</div></div><b style="font-size:22px;color:var(--mut)">›</b></div>
+        <div style="flex:1"><h3>Separação</h3><div class="mut">Pedidos de ${esc(TX.cliente)}: separar, conferir e liberar.</div></div><b style="font-size:22px;color:var(--mut)">›</b></div>
       <div class="card pedido atalho" data-on="go" data-a="baixas"><div class="ic" style="background:#FFE9EA"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A0101A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></div>
         <div style="flex:1"><h3>Perda e uso e consumo</h3><div class="mut">Lançar produto vencido, danificado ou usado na loja.</div></div><b style="font-size:22px;color:var(--mut)">›</b></div>
       <div class="card pedido atalho" data-on="go" data-a="horti"><div class="ic" style="background:#E3F1E8"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1E7A46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c-4 0-7-3-7-7 0-5 4-8 7-10 3 2 7 5 7 10 0 4-3 7-7 7z"/><path d="M12 21V10"/></svg></div>
         <div style="flex:1"><h3>Recebimento hortifruti</h3><div class="mut">Pesar a mercadoria que chegou (entra com PIN).</div></div><b style="font-size:22px;color:var(--mut)">›</b></div>`;
-    const hero = extra => `<div class="lele-hero"><div class="lele-logo"><img src="logo-lele-branca.png" alt="Lelê Supermercados" data-erro="logo-lele.png"></div>
+    // Etapa 6: só os cartões das partes ligadas para este cliente (config.js > modulos)
+    const MOD_ATALHO = {inicio: 'separacao', baixas: 'baixas', horti: 'horti'};
+    const atalhosOn = atalhos.split('<div class="card pedido atalho"').filter((x, i) => i === 0 || modOn(MOD_ATALHO[(x.match(/data-a="(\w+)"/) || [])[1]])).join('<div class="card pedido atalho"');
+    const hero = extra => `<div class="lele-hero"><div class="lele-logo"><img src="logo-branca.png" alt="${esc(CFG.nomeLoja || "")}" data-erro="logo.png"></div>
       <div class="oi">${saudacao()}${S.admin ? ', gerente' : ''}!</div><div class="dt">${dt}</div>${extra || ''}</div>`;
 
-    if (!S.admin){ app.innerHTML = hero() + atalhos + (S.mode === 'db' ? `<p class="mut" style="text-align:center"><a href="#" data-on="clicar" data-a="modeBadge" style="color:var(--mut)">Entrar como gerente</a></p>` : ''); return; }
+    if (!S.admin){ app.innerHTML = hero() + atalhosOn + (S.mode === 'db' ? `<p class="mut" style="text-align:center"><a href="#" data-on="clicar" data-a="modeBadge" style="color:var(--mut)">Entrar como gerente</a></p>` : ''); return; }
 
     assinarMes(); assinar(); assinarHorti(); carregarProdutos();
     // Be Honest: pick list mais recente
@@ -478,18 +436,18 @@
     const semCusto = mes.filter(b => !custoDe(b)).length;
     const mesNome = hojeD.toLocaleDateString('pt-BR', {month: 'long'});
 
-    app.innerHTML = hero(pend.length ? `<div class="pill" data-on="go" data-a="baixas">⚠ ${pend.length} baixa(s) para lançar no Avanço</div>` : '') + `
+    app.innerHTML = hero(pend.length ? `<div class="pill" data-on="go" data-a="baixas">⚠ ${pend.length} baixa(s) para lançar no ${esc(TX.erp)}</div>` : '') + `
       <div class="kpis4">
-        <div class="kpi g"><div class="l">Be Honest${dia ? ' · ' + dia.slice(8, 10) + '/' + dia.slice(5, 7) : ''}</div><div class="v">${doDia.length} pedido${doDia.length === 1 ? '' : 's'}</div>
+        <div class="kpi g"><div class="l">${esc(TX.cliente)}${dia ? ' · ' + dia.slice(8, 10) + '/' + dia.slice(5, 7) : ''}</div><div class="v">${doDia.length} pedido${doDia.length === 1 ? '' : 's'}</div>
           <div class="s">${st.separando} separando · ${st.aguardando} aguardando · ${st.liberado} liberado${st.liberado === 1 ? '' : 's'}</div></div>
         <div class="kpi y"><div class="l">A cobrar</div><div class="v">${typeof brl === 'function' ? brl(cobrar) : real(cobrar)}</div><div class="s">pick list ${dia ? 'de ' + dia.slice(8, 10) + '/' + dia.slice(5, 7) : '—'}, já com desconto</div>${(()=>{ try{ const a = acumulado30(); return `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:13px;color:var(--mut)">No mês: <b style="color:var(--ink,#222)">${brl(a.T)}</b> · ${a.N} ped.</div>`; }catch(e){ return ''; } })()}</div>
         <div class="kpi"><div class="l">Perda em ${mesNome}</div><div class="v">${real(venc + dan)}</div><div class="s">Vencido ${real(venc)} · Danificado ${real(dan)}</div></div>
         <div class="kpi k"><div class="l">Uso e consumo</div><div class="v">${real(soma(uso))}</div><div class="s">${uso.length} lançamento${uso.length === 1 ? '' : 's'} em ${mesNome}</div></div>
-      </div>` + atalhos + `
+      </div>` + atalhosOn + `
       <div class="card"><b>Perda por dia · ${mesNome}</b>
         <div class="lele-bars" role="img" aria-label="Perda em reais por dia do mês">${porDia.map((v, i) => `<div class="${i === hojeD.getDate() - 1 ? 'hj' : ''}" style="height:${Math.round(v / mx * 100)}%" title="Dia ${i + 1}: ${real(v)}"></div>`).join('')}</div>
         <div class="lele-ax"><span>1</span><span>${Math.ceil(nDias / 2)}</span><span>${nDias}</span></div>
-        ${semCusto ? `<p class="mut" style="margin:8px 0 0;color:var(--amber)">${semCusto} lançamento(s) sem custo: importe a tabela de produtos do Avanço para os valores ficarem completos.</p>` : ''}
+        ${semCusto ? `<p class="mut" style="margin:8px 0 0;color:var(--amber)">${semCusto} lançamento(s) sem custo: importe a tabela de produtos do ${esc(TX.erp)} para os valores ficarem completos.</p>` : ''}
       </div>
       ` + cruzamentoHorti() + `
       <div class="card top5"><b>Produtos que mais perdemos em ${mesNome}</b>
@@ -583,13 +541,13 @@
       const tot = t => todas.filter(b => b.tipo === t).reduce((a, b) => [a[0] + 1, a[1] + custoDe(b) * b.qtd], [0, 0]);
       const [nP, vP] = tot('PERDA'), [nU, vU] = tot('USO');
       const semCod = todas.filter(b => b.fora || (!b.cod && !b.ean)).length;
-      h += `<div class="card"><b>Pendentes de lançar no Avanço</b>
+      h += `<div class="card"><b>Pendentes de lançar no ${esc(TX.erp)}</b>
         <table style="margin-top:6px"><tr><th>Tipo</th><th class="num">Itens</th><th class="num">Custo aprox.</th></tr>
         <tr><td>Perda</td><td class="num">${nP}</td><td class="num">${real(vP)}</td></tr>
         <tr><td>Uso e consumo</td><td class="num">${nU}</td><td class="num">${real(vU)}</td></tr></table>
         ${semCod ? `<p class="mut" style="color:var(--amber);margin:6px 0 0">⚠ ${semCod} fora da tabela de produtos (conferir no lançamento).</p>` : ''}
         <div class="row" style="margin-top:8px;justify-content:space-between"><span class="mut">Tabela de produtos: <b>${BX.prods ? BX.prods.length : '…'}</b></span>
-        <button data-on="BX.importar" style="min-height:36px;padding:6px 12px;font-size:14px">Importar produtos do Avanço</button></div></div>`;
+        <span class="row"><button data-on="BX.editarRapidos" style="min-height:36px;padding:6px 12px;font-size:14px">Botões rápidos</button><button data-on="BX.importar" style="min-height:36px;padding:6px 12px;font-size:14px">Importar produtos do ${esc(TX.erp)}</button></span></div></div>`;
     }
     h += `<div class="cat">${S.admin ? 'Todas as pendentes' : 'Seus lançamentos de hoje'}</div>`;
     if (!minhas.length) h += `<div class="mut" style="padding:8px 2px">Nenhum ainda.</div>`;

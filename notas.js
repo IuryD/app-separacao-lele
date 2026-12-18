@@ -1,5 +1,5 @@
 /* =====================================================================
-   Lelê Supermercados — Notas que chegaram (confirmação do recebimento)
+   App de separação — Notas que chegaram (confirmação do recebimento)
    Módulo extra do app. Carregado depois de financeiro.js:
    <script src="notas.js"></script>
 
@@ -81,7 +81,7 @@
   function bipar(code){
     if ($('#cam') && typeof fecharCamera === 'function') fecharCamera();
     const n = acharPorCodigo(code);
-    if (!n){ toast(dig(code).length === 44 ? 'Essa nota não está na lista do Avanço. Avise o gerente.' : 'Nota não encontrada.', 'err'); try{ beep(false); }catch(e){} return; }
+    if (!n){ toast(dig(code).length === 44 ? 'Essa nota não está na lista do ' + TX.erp + '. Avise o gerente.' : 'Nota não encontrada.', 'err'); try{ beep(false); }catch(e){} return; }
     if (n.status === 'chegou'){ toast('NF ' + n.numero + ' já foi recebida por ' + (n.recebidoPor || '—') + ' em ' + horaBR(n.recebidoEm) + '.', 'warn'); return; }
     try{ beep(true); }catch(e){}
     NT.abrir = n.id; NT.busca = ''; render();
@@ -142,7 +142,7 @@
       if (++n >= 400) await flush();
     }
     if (opc.completa !== false){
-      for (const [id, d] of existentes){ if (!vistos.has(id) && !d.lancadaAvanco){ lote.set(S.db.collection('notasEntrada').doc(id), {lancadaAvanco: true, situacao: 'Lançada no Avanço', sincEm: agora}, {merge: true}); saiu++; if (++n >= 400) await flush(); } }
+      for (const [id, d] of existentes){ if (!vistos.has(id) && !d.lancadaAvanco){ lote.set(S.db.collection('notasEntrada').doc(id), {lancadaAvanco: true, situacao: 'Lançada no ' + TX.erp, sincEm: agora}, {merge: true}); saiu++; if (++n >= 400) await flush(); } }
     }
     await flush();
     await S.db.collection('config').doc('notasSync').set({em: agora, qtd: lista.length});
@@ -152,7 +152,7 @@
   /* ---------- Tela ---------- */
   function cartaoNota(n){
     const atraso = diasDesde(n.emissao);
-    const tag = n.lancadaAvanco ? '<span class="st" style="background:var(--blue-bg);color:var(--blue)">já lançada no Avanço</span>'
+    const tag = n.lancadaAvanco ? '<span class="st" style="background:var(--blue-bg);color:var(--blue)">já lançada no ' + esc(TX.erp) + '</span>'
       : atraso >= 7 ? `<span class="st" style="background:var(--red-bg);color:var(--red)">${atraso} dias</span>` : '';
     if (n.status === 'chegou'){
       const prob = n.conf && n.conf !== 'ok';
@@ -222,7 +222,7 @@
         <input id="ntPin" inputmode="numeric" maxlength="4" placeholder="PIN" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">
         <button class="pri" data-on="NT.addPin" style="min-height:40px">Adicionar</button></div>
         ${NT.listaHorti.some(p => !NT.lista.some(x => x.nome.toLowerCase() === p.nome.toLowerCase())) ? `<button data-on="NT.copiarHorti" style="margin-top:8px;width:100%">Copiar os PINs do recebimento do hortifruti (${NT.listaHorti.length})</button>` : ''}
-        <p class="mut" style="margin:8px 0 0">A lista de notas vem do Avanço (pré-notas do manifesto). Peça ao Claude "atualizar notas do recebimento" para puxar as novas.${NT.syncEm ? ' Última atualização: ' + horaBR(NT.syncEm) + '.' : ''}</p></div>`;
+        <p class="mut" style="margin:8px 0 0">A lista de notas vem do ${esc(TX.erp)} (pré-notas do manifesto).${NT.syncEm ? ' Última atualização: ' + horaBR(NT.syncEm) + '.' : ''}</p></div>`;
     }
     root.innerHTML = h;
     const sc = $('#ntScan');
@@ -265,7 +265,7 @@
   /* ---------- Atalho na tela inicial ---------- */
   function cartaoMenu(){
     const app = $('#app'); if (!app || app.querySelector('#ntAtalho')) return;
-    const ats = app.querySelectorAll('.atalho'); if (!ats.length) return;
+    const ats = app.querySelectorAll('.atalho'); if (!ats.length || !modOn('notas')) return;
     const n = aChegar().length;
     const d = document.createElement('div');
     d.className = 'card pedido atalho'; d.id = 'ntAtalho'; d.onclick = () => go('notas');

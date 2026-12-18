@@ -1,5 +1,5 @@
 /* =====================================================================
-   Lelê Supermercados — Equipe e login por funcionário (Etapa 1 da segurança)
+   App de separação — Equipe e login por funcionário (Etapa 1 da segurança)
    Carregado depois do script principal: <script src="equipe.js"></script>
 
    - Tela de login (usuário + senha) quando o aparelho não está conectado.
@@ -21,7 +21,7 @@
   window.EQ = EQ;
   const ROLES = {gerente: 'Gerente', separador: 'Separador', recebimento: 'Recebimento', caixa: 'Caixa'};
   EQ.ROLES = ROLES;
-  const loja = () => CFG.loja || 'lele';
+  const loja = () => CFG.loja || '';
   const emailDe = u => String(u || '').trim().toLowerCase() + '@' + loja() + '.equipe.invalid';
   EQ.emailDe = emailDe;
   const inp = 'width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;margin-bottom:8px';
@@ -78,7 +78,7 @@
     d.id = 'eqLogin';
     d.style.cssText = 'position:fixed;inset:0;z-index:25;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
     d.innerHTML = `<div class="card" style="max-width:400px;width:100%">
-      <div style="text-align:center;margin-bottom:10px"><img src="logo-lele.png" alt="" style="max-height:56px" data-erro=""></div>
+      <div style="text-align:center;margin-bottom:10px"><img src="logo.png" alt="" style="max-height:56px" data-erro=""></div>
       <b style="font-size:18px">Entrar</b>
       <p class="mut" style="margin:4px 0 12px">Use o usuário e a senha que o gerente te passou.</p>
       <form id="eqLgForm" autocomplete="on">

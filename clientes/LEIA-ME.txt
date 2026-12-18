@@ -1,0 +1,56 @@
+CLIENTES DO APP — UM PROJETO FIREBASE POR CLIENTE (Etapa 6, opção A)
+
+O código do app (index.html, app.js, baixas.js, ... na raiz) é o MESMO para todos os clientes.
+O que muda de um cliente para outro fica só na pasta dele: clientes/<cliente>/
+  cliente.json   dados para montar: projeto Firebase, código da loja, gerentes iniciais, troca (NÃO vai para o site)
+  config.js      vai para o site: nome, textos (loja/cliente/sistema), partes ligadas, chaves do Firebase e do App Check
+  manifest.json  nome e cores do app instalado no celular
+  logo.png, logo-branca.png, icon-192.png, icon-512.png, icon-maskable-512.png
+  migracao.js    (opcional, temporário) dados para gravar no banco uma vez só; apagar depois
+
+Cada cliente tem o SEU projeto no Firebase: banco, logins e cobrança separados. Um cliente nunca vê o outro.
+
+---------------------------------------------------------------------
+MONTAR E PUBLICAR (sempre com o nome do cliente)
+---------------------------------------------------------------------
+  node ferramentas/montar.mjs lele
+Isso cria dist/site (o site), dist/firestore.rules (regras já com a loja do cliente) e functions/.env.<projeto>.
+Confere também se config.js e cliente.json combinam (loja, projeto, troca). Se não combinarem, para com ERRO e não monta.
+Depois (só com aprovação do dono):
+  firebase deploy --project separacao-lele --only hosting          (o site)
+  firebase deploy --project separacao-lele --only firestore:rules  (as regras)
+  firebase deploy --project separacao-lele --only functions        (login, equipe, PIN)
+Sempre rodar o montar.mjs antes do deploy: o deploy publica o que está em dist/.
+O firestore.rules da raiz é um MODELO (tem marcadores __LOJA__ etc.) e não pode ser colado no console.
+
+---------------------------------------------------------------------
+CLIENTE NOVO — PASSO A PASSO
+---------------------------------------------------------------------
+1. Firebase (console.firebase.google.com) > Adicionar projeto. Nome: separacao-<cliente>.
+   - Plano Blaze + alerta de gastos (ver SEGURANCA-CONSOLE.txt, parte B).
+   - Firestore Database > Criar (região southamerica-east1, modo produção).
+   - Authentication > Começar > ligar "E-mail/senha". (Anônimo NÃO: cliente novo já nasce com login por funcionário.)
+   - Configurações do projeto > Seus apps > Web (</>) > registrar. Copiar o bloco firebaseConfig.
+   - App Check > reCAPTCHA Enterprise > registrar o app (pega a chave do site).
+2. Copiar a pasta clientes/lele para clientes/<cliente> e APAGAR o migracao.js da cópia.
+3. Editar clientes/<cliente>/cliente.json:
+   nome, projeto (o id do projeto Firebase), loja (código curto, só letras minúsculas e números),
+   troca: false, gerentesAntigos: [], gerentesIniciais: ["e-mail do gerente do cliente"].
+4. Editar clientes/<cliente>/config.js:
+   nomeLoja, loja (igual ao cliente.json), textos (loja/cliente/erp), modulos (desligar o que o cliente não usa),
+   financeiro.desde: "" (vazio), transicao: { anonimo: false }, gerentes: [],
+   appCheck.chave (do passo 1) e firebase (o bloco copiado no passo 1).
+5. Trocar logos/ícones e o manifest.json (name, short_name, cores).
+6. Acrescentar o projeto no .firebaserc ("<cliente>": "separacao-<cliente>").
+7. node ferramentas/montar.mjs <cliente>   e depois os 3 deploys (functions, rules, hosting).
+8. Endereço do cliente: https://separacao-<cliente>.web.app
+   - Restringir a apiKey a esse endereço (SEGURANCA-CONSOLE.txt, parte C).
+9. O gerente do cliente cria a conta com o e-mail de gerentesIniciais e confirma o e-mail:
+   vira gerente sozinho (função gerenteInicial). Ele cadastra a equipe em "Equipe".
+10. Gerente importa a tabela de produtos e cadastra os "Botões rápidos" (Perda e uso e consumo > Botões rápidos).
+
+Custo: cada projeto paga o seu uso. Para uma loja do tamanho do Lelê a cota grátis costuma cobrir
+(o Blaze só é exigido por causa das Cloud Functions); o alerta de gastos avisa antes de qualquer surpresa.
+
+Nomes internos que ficaram como estavam (para não perder os dados do Lelê): coleção produtosLele,
+campos desc_lele/ean_lele/cod e textos "lele" em nomes de variável. Para o cliente novo isso não aparece na tela.

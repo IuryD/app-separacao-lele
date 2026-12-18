@@ -1,5 +1,5 @@
 /* =====================================================================
-   Lelê Supermercados — Financeiro (contas a receber da Be Honest)
+   App de separação — Financeiro (contas a receber da Be Honest)
    Módulo extra do app, SÓ PARA O GERENTE. Carregado depois de validade.js:
    <script src="financeiro.js"></script>
 
@@ -149,60 +149,36 @@
     desenhar();
   }
 
-  /* ---------- NFs já pagas (histórico de antes do app) ---------- */
-  // Última lista paga pela Be Honest (enviada em 04/12/2026): NF 246 a 273, vendas de 26/10 a 06/11, vencimento 20 dias.
-  // Tudo vendido até 06/11 está pago; depois disso, em aberto.
-  const PAGO_ATE = '2026-11-06';
-  const NFS_PAGAS = [
-    [246,'2026-10-26',2123.49],[247,'2026-10-26',1643.14],[248,'2026-10-26',976.76],[249,'2026-10-26',934.92],
-    [250,'2026-10-27',328.20],[251,'2026-10-27',883.12],[252,'2026-10-27',579.33],[253,'2026-10-27',1058.57],
-    [254,'2026-10-29',576.62],[255,'2026-10-29',463.02],[256,'2026-10-29',372.35],[257,'2026-10-29',763.85],
-    [258,'2026-10-30',359.83],[259,'2026-10-30',283.43],
-    [260,'2026-11-02',970.02],[261,'2026-11-02',1254.74],[262,'2026-11-02',738.46],[263,'2026-11-02',1871.26],
-    [264,'2026-11-03',907.28],[265,'2026-11-03',301.98],[266,'2026-11-03',806.31],[267,'2026-11-03',748.99],
-    [268,'2026-11-05',541.30],[269,'2026-11-05',785.34],[270,'2026-11-05',758.83],[271,'2026-11-05',1067.66],
-    [272,'2026-11-06',459.31],[273,'2026-11-06',292.47]];
-  // NFs emitidas para a Be Honest depois da 273 (tiradas do Avanço em 04/12/2026, série 2, todas autorizadas). A 282 não existe para a Be Honest.
-  // Ficam EM ABERTO. Até 04/12 a fonte é a NF; pedidos liberados até essa data não geram título (senão contaria duas vezes).
-  const NF_ATE = '2026-12-04';
-  const NFS_ABERTAS = [
-    [274,'2026-11-10',1190.95],[275,'2026-11-10',1950.67],[276,'2026-11-10',1167.17],[277,'2026-11-10',1565.75],
-    [278,'2026-11-11',1028.84],[279,'2026-11-11',635.79],[280,'2026-11-11',853.68],[281,'2026-11-11',585.22],
-    [283,'2026-11-12',427.01],[284,'2026-11-12',493.24],[285,'2026-11-12',496.06],[286,'2026-11-12',1028.93],
-    [287,'2026-11-13',496.52],[288,'2026-11-13',421.53],[289,'2026-11-16',1283.83],[290,'2026-11-16',1390.65],
-    [291,'2026-11-16',939.76],[292,'2026-11-16',1769.29],[293,'2026-11-17',432.07],[294,'2026-11-17',876.71],
-    [295,'2026-11-17',770.35],[296,'2026-11-17',1083.94],[297,'2026-11-19',594.6],[298,'2026-11-19',212.46],
-    [299,'2026-11-19',1032.48],[300,'2026-11-19',620.08],[301,'2026-11-19',734.02],[302,'2026-11-23',1127.55],
-    [303,'2026-11-23',2108.78],[304,'2026-11-23',1025.89],[305,'2026-11-23',867.89],[306,'2026-11-24',987.3],
-    [307,'2026-11-24',1017.27],[308,'2026-11-24',785.24],[309,'2026-11-24',287.71],[310,'2026-11-26',524.41],
-    [311,'2026-11-26',671.9],[312,'2026-11-26',717.86],[313,'2026-11-26',1336.55],[314,'2026-11-27',519.22],
-    [315,'2026-11-27',674.94],[316,'2026-11-30',1253.82],[317,'2026-11-30',792.01],[318,'2026-11-30',1859.89],
-    [319,'2026-11-30',735.49],[320,'2026-12-01',306.36],[321,'2026-12-01',586.35],[322,'2026-12-01',708.19],
-    [323,'2026-12-01',1299.76],[324,'2026-12-03',429.72],[325,'2026-12-03',1072.11],[326,'2026-12-03',737.43],
-    [327,'2026-12-03',444.65],[328,'2026-12-04',395.14],[329,'2026-12-04',355]];
+  /* ---------- Venda que já entrou pelo Financeiro antes do app (por NF) ----------
+     config.js > financeiro.desde: até essa data a venda entrou pela NF; pedido liberado até ela não gera título
+     (senão contaria duas vezes). Cliente novo: deixe vazio. */
+  const NF_ATE = (CFG.financeiro && CFG.financeiro.desde) || '';
   let semeando = false;
   async function semearPagas(){
-    if (semeando || !FIN.ok || !FIN.srv || !S.admin || !S.db || (S.cfg && S.cfg.finSeedNf329)) return;
+    // Carga única (clientes/<cliente>/migracao.js): títulos de antes do app. Só o gerente, uma vez (flag finSeedNf329).
+    const MF = (window.MIGRACAO && window.MIGRACAO.financeiro) || null;
+    if (!MF || semeando || !FIN.ok || !FIN.srv || !S.admin || !S.db || (S.cfg && S.cfg.finSeedNf329)) return;
+    const NFS_ABERTAS = MF.abertas || [], NFS_PAGAS = MF.pagas || [], PZ = +MF.prazoDias || prazo();
     semeando = true;
     const agora = new Date().toISOString(), b = S.db.batch(); let n = 0;
     // loja: acha no histórico/pedidos do app a venda do mesmo dia (±1) com o mesmo valor
     const vendas = [...[...(S.hist || new Map()).values()].filter(h => h && h.valor).map(h => ({d: h.data || '', v: h.valor.liq, l: h.loja})),
                     ...[...S.pedidos.values()].map(p => { let v = 0; try{ v = valorPedido(p).liq; }catch(e){} return {d: diaDe(p.criadoEm), v, l: p.loja}; })];
     const usadas = new Set();
-    const lojaDe = (dia, v) => { const i = vendas.findIndex((x, k) => !usadas.has(k) && Math.abs((x.v || 0) - v) < 0.05 && Math.abs(diasAte(x.d || dia) - diasAte(dia)) <= 1); if (i < 0) return 'Be Honest'; usadas.add(i); return vendas[i].l || 'Be Honest'; };
+    const lojaDe = (dia, v) => { const i = vendas.findIndex((x, k) => !usadas.has(k) && Math.abs((x.v || 0) - v) < 0.05 && Math.abs(diasAte(x.d || dia) - diasAte(dia)) <= 1); if (i < 0) return TX.cliente; usadas.add(i); return vendas[i].l || TX.cliente; };
     for (const [nf, dia, v] of NFS_ABERTAS){
       const id = 'NF_' + nf; if (FIN.docs.has(id)) continue;
-      const t = {tipo: 'titulo', origem: 'nf', pedidoId: '', picklist: '', loja: lojaDe(dia, v), codPdv: '', dataVenda: dia, venc: somaDias(dia, 20),
+      const t = {tipo: 'titulo', origem: 'nf', pedidoId: '', picklist: '', loja: lojaDe(dia, v), codPdv: '', dataVenda: dia, venc: somaDias(dia, PZ),
         valor: v, valorApp: null, pago: 0, quitado: false, nf: String(nf), obs: '', editado: false, criadoEm: agora, em: agora, por: quem()};
       b.set(S.db.collection(COL).doc(id), t); n++;
     }
     for (const [nf, dia, v] of NFS_PAGAS){
       const id = 'NF_' + nf; if (FIN.docs.has(id)) continue;
-      const t = {tipo: 'titulo', origem: 'nf-paga', pedidoId: '', picklist: '', loja: 'Be Honest', codPdv: '', dataVenda: dia, venc: somaDias(dia, 20),
-        valor: v, valorApp: null, pago: v, quitado: true, nf: String(nf), obs: 'pago (lista de 04/12/2026)', editado: false, criadoEm: agora, em: agora, por: quem()};
+      const t = {tipo: 'titulo', origem: 'nf-paga', pedidoId: '', picklist: '', loja: TX.cliente, codPdv: '', dataVenda: dia, venc: somaDias(dia, PZ),
+        valor: v, valorApp: null, pago: v, quitado: true, nf: String(nf), obs: MF.obsPagas || 'pago', editado: false, criadoEm: agora, em: agora, por: quem()};
       b.set(S.db.collection(COL).doc(id), t); n++;
     }
-    try{ if (n) await b.commit(); if (typeof salvarCfg === 'function') await salvarCfg({finSeedNf273: true, finSeedNf329: true}); if (n) toast('Financeiro: NFs do Avanço registradas (246 a 273 pagas, 274 a 329 em aberto).', 'ok'); }
+    try{ if (n) await b.commit(); if (typeof salvarCfg === 'function') await salvarCfg({finSeedNf273: true, finSeedNf329: true}); if (n) toast('Financeiro: ' + NFS_PAGAS.length + ' NF(s) pagas e ' + NFS_ABERTAS.length + ' em aberto registradas.', 'ok'); }
     catch(e){ semeando = false; }
   }
 
@@ -343,7 +319,7 @@
     const usa = venc.length ? venc : L;
     if (!usa.length){ toast('Nada em aberto para cobrar.', 'ok'); return; }
     const por = {}; usa.forEach(t => (por[t.loja] ||= []).push(t));
-    let tx = 'Olá! Segue a posição dos pedidos do Lelê Supermercados ' + (venc.length ? 'vencidos ou vencendo:' : 'em aberto:') + '\n';
+    let tx = 'Olá! Segue a posição dos pedidos do ' + (CFG.nomeLoja || '') + ' ' + (venc.length ? 'vencidos ou vencendo:' : 'em aberto:') + '\n';
     for (const [l, ts] of Object.entries(por).sort()){ tx += '\n*' + l + '*\n'; ts.forEach(t => { tx += '• Pedido de ' + dataBR(t.dataVenda) + (t.nf ? ' (NF ' + t.nf + ')' : '') + ' — ' + real(saldo(t)) + ' — venc. ' + dataBR(t.venc) + (diasAte(t.venc) < 0 ? ' ⚠ vencido' : '') + '\n'; }); }
     tx += '\n*Total: ' + real(usa.reduce((s, t) => s + saldo(t), 0)) + '*\nObrigado!';
     window.open('https://wa.me/?text=' + encodeURIComponent(tx), '_blank');
@@ -386,7 +362,7 @@
   function desenharTopo(){
     const el = $('#finTop'); if (!el) return;
     const r = resumo();
-    el.innerHTML = `<div class="fin-top"><b class="t">💰 Contas a receber · Be Honest</b>
+    el.innerHTML = `<div class="fin-top"><b class="t">💰 Contas a receber · ${esc(TX.cliente)}</b>
       <div class="big">${real(r.aberto)}</div><div style="font-size:13px;opacity:.9">${r.nAberto} título(s) em aberto</div>
       <div class="fin-k"><div><b style="${r.nVenc ? 'color:#ffb4ae' : ''}">${real(r.venc)}</b>${r.nVenc} vencido(s)</div><div><b>${real(r.sem7)}</b>${r.nSem7} vence(m) em 7 dias</div><div><b>${real(r.mes)}</b>recebido no mês</div></div></div>
       ${FIN.aviso ? `<div class="msg warn" style="display:block;margin-bottom:10px">${esc(FIN.aviso)}</div>` : ''}
@@ -444,14 +420,14 @@
     const alvo = ja || doPed;
     if (alvo){
       const up = {nf, valor, editado: alvo.valorApp != null && Math.abs(alvo.valorApp - valor) > 0.009, quitado: r2(valor - (alvo.pago || 0)) <= 0.009, em: agora};
-      if (loja && (!alvo.loja || alvo.loja === 'Be Honest')) up.loja = loja;
+      if (loja && (!alvo.loja || alvo.loja === TX.cliente)) up.loja = loja;
       if (pedidoId && !alvo.pedidoId) up.pedidoId = pedidoId;
       await S.db.collection(COL).doc(alvo.id).update(up); FIN.docs.set(alvo.id, {...alvo, ...up}); redesenhar();
       return {id: alvo.id, acao: 'atualizado', venc: alvo.venc, valor};
     }
     let pick = '';
     if (pedidoId){ const p = S.pedidos.get(pedidoId); pick = (p && p.picklist) || ''; if (!loja && p) loja = p.loja; }
-    const t = {tipo: 'titulo', origem: 'nf', pedidoId: pedidoId || '', picklist: pick, loja: loja || 'Be Honest', codPdv: '', dataVenda: dia, venc: somaDias(dia, prazo()),
+    const t = {tipo: 'titulo', origem: 'nf', pedidoId: pedidoId || '', picklist: pick, loja: loja || TX.cliente, codPdv: '', dataVenda: dia, venc: somaDias(dia, prazo()),
       valor, valorApp: null, pago: 0, quitado: false, nf, obs: '', editado: false, criadoEm: agora, em: agora, por: quem()};
     await S.db.collection(COL).doc('NF_' + nf).set(t); FIN.docs.set('NF_' + nf, {id: 'NF_' + nf, ...t}); redesenhar();
     return {id: 'NF_' + nf, acao: 'criado', venc: t.venc, valor};
@@ -468,13 +444,13 @@
   /* ---------- Atalho na tela inicial (só gerente) ---------- */
   function cartaoMenu(){
     const app = $('#app'); if (!app || !S.admin || !S.db || app.querySelector('#finAtalho')) return;
-    const ats = app.querySelectorAll('.atalho'); if (!ats.length) return;
+    const ats = app.querySelectorAll('.atalho'); if (!ats.length || !modOn('financeiro')) return;
     assinar();
     const r = resumo();
     const d = document.createElement('div');
     d.className = 'card pedido atalho'; d.id = 'finAtalho'; d.onclick = () => go('financeiro');
     d.innerHTML = `<div class="ic" style="background:#E3F1E8"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1E7A46" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg></div>
-      <div style="flex:1"><h3>Financeiro</h3><div class="mut">${!FIN.ok ? 'Pagamentos das lojas da Be Honest.' : r.nAberto ? `${real(r.aberto)} a receber · ${r.nVenc ? `<b style="color:var(--red)">${r.nVenc} vencido(s) ${real(r.venc)}</b>` : 'nada vencido'}` : 'Nada em aberto.'}</div></div><b style="font-size:22px;color:var(--mut)">›</b>`;
+      <div style="flex:1"><h3>Financeiro</h3><div class="mut">${!FIN.ok ? 'Pagamentos das lojas de ' + esc(TX.cliente) + '.' : r.nAberto ? `${real(r.aberto)} a receber · ${r.nVenc ? `<b style="color:var(--red)">${r.nVenc} vencido(s) ${real(r.venc)}</b>` : 'nada vencido'}` : 'Nada em aberto.'}</div></div><b style="font-size:22px;color:var(--mut)">›</b>`;
     const sep = [...ats].find(a => /go\('inicio'\)/.test(a.getAttribute('onclick') || ''));
     (sep || ats[0]).after(d);
     // lembrete: uma vez por dia, se tiver título vencido

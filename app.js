@@ -149,6 +149,11 @@ async function flush(id){
 
 
 const CFG = window.APP_CONFIG || {firebase:{}, gerentes:[]};
+// Etapa 6 (cliente fora do código): textos e partes do app de cada cliente vêm do config.js da pasta do cliente.
+//   textos.loja = nome curto da loja ("Lelê") · textos.cliente = quem compra pela separação ("Be Honest") · textos.erp = sistema da loja ("Avanço")
+//   modulos.<nome> = false desliga a parte (separacao, financeiro, baixas, horti, notas, contagem, validade)
+const TX = Object.assign({loja: CFG.nomeLoja || 'loja', cliente: 'cliente', erp: 'sistema'}, CFG.textos || {});
+const modOn = m => !(CFG.modulos && CFG.modulos[m] === false);
 // App Check: o Firebase só atende pedidos que vêm deste site (bloqueia scripts de fora).
 // Chave e tipo ficam no config.js (appCheck). Se não carregar, o app segue funcionando:
 // enquanto o App Check não estiver em "Aplicar" no Firebase, ele só mede.
@@ -213,15 +218,17 @@ async function initStore(){
     // Trocou de conta com o app aberto: recarrega para cada tela abrir só o que a conta nova pode ver.
     if (S.uidAnterior && S.uidAnterior !== u.uid){ location.reload(); return; }
     S.uidAnterior = u.uid;
+    S.funcaoOk = false; S.admin = false;   // até ler a função no servidor, ninguém é gerente
     S.uid = u.uid;
     // Função vem do servidor (custom claims gravadas pela Cloud Function): gerente, separador, recebimento ou caixa.
     let claims = {};
     try{ claims = (await u.getIdTokenResult()).claims || {}; }catch(e){}
-    S.role = claims.loja === (CFG.loja || 'lele') ? (claims.role || '') : '';
+    S.role = claims.loja === (CFG.loja || '') ? (claims.role || '') : '';
     S.nome = u.displayName || '';
     // Gerente: função "gerente" (novo) ou, durante a troca, e-mail da lista (antigo).
     const gerenteAntigo = !u.isAnonymous && (CFG.gerentes || []).map(x=>x.toLowerCase()).includes((u.email||'').toLowerCase());
     S.admin = S.role === 'gerente' || (!S.role && gerenteAntigo);
+    S.funcaoOk = true;
     // A regra do Firebase só reconhece o gerente antigo com o e-mail CONFIRMADO (sem isso, alguém de fora poderia criar uma conta com o e-mail do gerente).
     S.emailOk = !!u.emailVerified || S.role === 'gerente';
     const nomeRole = {gerente: 'Gerente', separador: 'Separador', recebimento: 'Recebimento', caixa: 'Caixa'}[S.role];
@@ -252,6 +259,9 @@ async function initStore(){
           S.depara = new Map(snap.docs.map(x => [x.id, x.data()]));
           lsSet('sep_depara', Object.fromEntries(S.depara)); lsSet('sep_dpVer', ver); render();
         }catch(e){ console.warn('depara', e); }
+      }, () => {}));
+      subs.push(S.db.collection('config').doc('marcasExtra').onSnapshot(d => {
+        const m = d.exists && d.data().marcas; MARCAS_EXTRA = (m && typeof m === 'object') ? m : {}; render();
       }, () => {}));
       subs.push(S.db.collection('fardos').onSnapshot(snap => {
         S.fardos = new Map(snap.docs.map(d => [d.id, d.data()])); render();
@@ -622,7 +632,7 @@ function editarEanLele(k){
   if (!S.admin) return;
   const p = S.pedidos.get(S.cur); const it = p?.itens.find(x => x.k === k); const d = it && dp(it.ean); if (!d) return;
   const ops = opcoesLele(d);
-  modal(`<b>${esc(it.desc)}</b><p class="mut">Novo EAN do produto no Lelê. Vale para este e os próximos pedidos.</p>
+  modal(`<b>${esc(it.desc)}</b><p class="mut">Novo EAN do produto no ${esc(TX.loja)}. Vale para este e os próximos pedidos.</p>
     ${ops.length > 1 ? `<select id="eSel" style="width:100%;font-size:16px;padding:10px;border-radius:10px;margin-bottom:8px">${ops.map((o,i)=>`<option value="${i}">${esc(o.cod)} – ${esc(o.desc)} (${esc(o.ean||'sem EAN')})</option>`).join('')}</select>` : `<p class="mut" style="margin:0 0 8px">${esc(ops[0]?.desc||'')} · atual: ${esc(ops[0]?.ean||'sem EAN')}</p>`}
     <input id="eIn" inputmode="numeric" placeholder="EAN novo" style="width:100%;font-size:22px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">
     <div class="row" style="margin-top:12px;justify-content:flex-end"><button data-on="fechar">Cancelar</button><button class="pri" id="eOk">Salvar</button></div>`);
@@ -685,14 +695,11 @@ function mostrarForaTabela(){ const L=foraTabela(); const t='Produtos novos fora
 const dp = ean => S.depara.get(normEan(ean)) || S.depara.get(String(ean)) || null;
 function aceitos(it){ const d = dp(it.ean); const s = new Set([normEan(it.ean)]); (d?.aceita || []).forEach(e => s.add(normEan(e))); if (d?.ean_lele) s.add(normEan(d.ean_lele)); if (d) opcoesLele(d).forEach(o => { if (o.ean) s.add(normEan(o.ean)); }); return s; }
 function produtoLele(it){ const d = dp(it.ean); if (!d) return null; return d; }
-// Marcas extras fixas por código Lelê (o separador escolhe qual marca separou). Ex.: óleo ABC x Soya.
-const MARCAS_EXTRA = {
-  '1913': [{cod:'45705', desc:'OLEO SOJA SOYA 900ML PET', ean:'7891107101621'},
-           {cod:'49182', desc:'OLEO SOJA VELEIRO 900ML PET', ean:'7896036090855'},
-           {cod:'45799', desc:'OLEO SOJA LIZA PET 900ML', ean:'7896036090244'}],
-};
+// Marcas extras por código do produto (o separador escolhe qual marca separou). Ex.: óleo Soya x Veleiro x Liza.
+// Etapa 6: vem do banco (config/marcasExtra = {marcas: {cod: [{cod, desc, ean}]}}), não mais do código.
+let MARCAS_EXTRA = {};
 function opcoesLele(d){ const o=[]; if (d.cod) o.push({cod:d.cod, desc:d.desc_lele, ean:d.ean_lele||''}); (d.alt||[]).forEach(a=>o.push(a));
-  (MARCAS_EXTRA[String(d.cod||'')]||[]).forEach(a => { if (!o.some(x => String(x.cod) === a.cod)) o.push({...a}); }); return o; }
+  (Array.isArray(MARCAS_EXTRA[String(d.cod||'')]) ? MARCAS_EXTRA[String(d.cod||'')] : []).forEach(a => { if (!o.some(x => String(x.cod) === a.cod)) o.push({...a}); }); return o; }
 
 function bipar(code){
   const p = S.pedidos.get(S.cur); if (!p) return;
@@ -836,7 +843,7 @@ function linhasLele(p){
 function exportText(p, fmt){
   const L = linhasLele(p);
   const ok = L.filter(l => !l.semCadastro), sc = L.filter(l => l.semCadastro);
-  const aviso = sc.length ? '\n\n# ATENÇÃO – sem cadastro no Lelê, lançar manualmente:\n' + sc.map(l => '# ' + l.qtd + ' x ' + l.desc + ' (EAN Be Honest ' + l.ean + ')').join('\n') : '';
+  const aviso = sc.length ? '\n\n# ATENÇÃO – sem cadastro no ' + TX.loja + ', lançar manualmente:\n' + sc.map(l => '# ' + l.qtd + ' x ' + l.desc + ' (EAN ' + TX.cliente + ' ' + l.ean + ')').join('\n') : '';
   if (fmt === 'csv') return 'codigo;codigo_barras;quantidade;descricao\n' + L.map(l => (l.cod||'SEM CADASTRO') + ';' + l.ean + ';' + l.qtd + ';' + String(l.desc).replace(/;/g, ',')).join('\n');
   if (fmt === 'pdv') return ok.map(l => l.qtd + '*' + l.ean).join('\n') + aviso;
   return ok.map(l => l.ean + '\t' + l.qtd).join('\n') + aviso;
@@ -846,7 +853,8 @@ function faltasText(p){
 }
 
 /* ===================== Telas ===================== */
-function go(view, cur=null){ S.view = view; S.cur = cur; S.filtro = 'pend'; render(); window.scrollTo(0,0); if (view==='pedido') setTimeout(()=>$('#scanIn')?.focus(), 50); }
+const MOD_VIEW = {inicio: 'separacao', pedido: 'separacao', lote: 'separacao', relatorio: 'separacao', baixas: 'baixas', horti: 'horti', notas: 'notas', contagem: 'contagem', validade: 'validade', financeiro: 'financeiro'};
+function go(view, cur=null){ if (MOD_VIEW[view] && !modOn(MOD_VIEW[view])){ view = 'menu'; cur = null; } S.view = view; S.cur = cur; S.filtro = 'pend'; render(); window.scrollTo(0,0); if (view==='pedido') setTimeout(()=>$('#scanIn')?.focus(), 50); }
 $('#back').onclick = () => go('inicio');
 
 function render(){
@@ -869,7 +877,7 @@ function renderInicio(app){
   const ger = S.admin || S.mode !== 'db';
   const btn = 'style="min-height:38px;padding:6px 12px;font-size:14px"';
   const ferr = `<details class="ferr"${!lista.length && S.loaded ? ' open' : ''}><summary>${S.admin ? 'Ferramentas do gerente' : 'Importar pick list'}</summary>
-    <div class="lin"><span><b>Importar pick list</b><div class="mut">Planilha da Be Honest. No Android: no WhatsApp, segure o arquivo › Compartilhar › Separação.</div></span><button class="pri" data-on="clicar" data-a="file" ${btn}>Escolher</button></div>
+    <div class="lin"><span><b>Importar pick list</b><div class="mut">Planilha do cliente (${esc(TX.cliente)}). No Android: no WhatsApp, segure o arquivo › Compartilhar › Separação.</div></span><button class="pri" data-on="clicar" data-a="file" ${btn}>Escolher</button></div>
     ${S.admin ? `<div class="lin"><span><b>Tabela de-para</b><div class="mut">${S.depara.size} produtos${(()=>{const n=foraTabela().length; return n?` · <a href="#" data-on="mostrarForaTabela" style="color:var(--amber);font-weight:600">${n} fora da tabela</a>`:'';})()}</div></span><button data-on="clicar" data-a="fileDp" ${btn}>Atualizar</button></div>
     <div class="lin"><span><b>Preços</b><div class="mut">${Object.keys(S.cfg.precos||{}).length} cadastrados · desconto padrão ${S.cfg.descPadrao ?? 12}%</div></span><button data-on="clicar" data-a="filePr" ${btn}>Importar</button></div>
     <div class="lin"><span><b>Fardos</b><div class="mut">Sugerir fardo faltando até ${S.cfg.nFardo ?? 2} un. · ${S.fardos.size} cadastrado(s)</div></span><button data-on="editarN" ${btn}>Alterar</button></div>
@@ -942,7 +950,7 @@ function renderPedido(app){
     if (it.cat !== lastCat){ h += `<div class="cat">${esc(it.cat)}</div>`; lastCat = it.cat; }
     const s = statusItem(it);
     h += `<div class="item ${s}${s==='pend'&&it.sep>0?' and':''}" id="it-${esc(it.k)}">
-      <div><div class="d">${esc(it.desc)}</div><div class="e">${esc(it.ean)}</div>${it.extra > 0 ? `<span class="extra">+${it.extra} a mais</span>` : ''}${(()=>{ const f = fardoDe(it); if (S.admin) return `<div class="fdtag">Fardo: ${f.tam ? '<b>'+f.tam+'</b>'+(f.origem==='descricao'?' (lido da descrição)':'') : '—'} · <a href="#" data-on="editarFardo" data-a="${esc(it.k)}">${f.tam ? 'corrigir' : 'cadastrar'}</a></div>`; return f.tam ? `<div class="fdtag">Fardo: ${f.tam}</div>` : ''; })()}${(S.admin || S.mode !== 'db') ? `<div class="fdtag">Preço: ${precoDe(it) ? '<b>'+brl(precoDe(it))+'</b> · clube '+brl(clubeDe(it)) : '<span style="color:var(--amber)">—</span>'} · <a href="#" data-on="editarPreco" data-a="${esc(it.k)}">${precoDe(it) ? 'corrigir' : 'cadastrar'}</a></div>` : ''}${(()=>{ const d=produtoLele(it); if(!S.depara.size) return ''; if(!d) return '<div class="lele novo">● Produto novo – fora da tabela</div>'; if(!d.cod) return '<div class="lele sc">⚠ Sem cadastro no Lelê</div>'; const o=opcoesLele(d); return '<div class="lele">Lelê: '+o.map(x=>esc(x.cod)+' – '+esc(x.desc)+(x.ean?' <span class="mut">('+esc(x.ean)+')</span>':'')).join(' <b>ou</b> ')+(S.admin?` · <a href="#" data-on="editarEanLele" data-a="${esc(it.k)}">trocar EAN</a>`:'')+'</div>'; })()}</div>
+      <div><div class="d">${esc(it.desc)}</div><div class="e">${esc(it.ean)}</div>${it.extra > 0 ? `<span class="extra">+${it.extra} a mais</span>` : ''}${(()=>{ const f = fardoDe(it); if (S.admin) return `<div class="fdtag">Fardo: ${f.tam ? '<b>'+f.tam+'</b>'+(f.origem==='descricao'?' (lido da descrição)':'') : '—'} · <a href="#" data-on="editarFardo" data-a="${esc(it.k)}">${f.tam ? 'corrigir' : 'cadastrar'}</a></div>`; return f.tam ? `<div class="fdtag">Fardo: ${f.tam}</div>` : ''; })()}${(S.admin || S.mode !== 'db') ? `<div class="fdtag">Preço: ${precoDe(it) ? '<b>'+brl(precoDe(it))+'</b> · clube '+brl(clubeDe(it)) : '<span style="color:var(--amber)">—</span>'} · <a href="#" data-on="editarPreco" data-a="${esc(it.k)}">${precoDe(it) ? 'corrigir' : 'cadastrar'}</a></div>` : ''}${(()=>{ const d=produtoLele(it); if(!S.depara.size) return ''; if(!d) return '<div class="lele novo">● Produto novo – fora da tabela</div>'; if(!d.cod) return '<div class="lele sc">⚠ Sem cadastro no '+esc(TX.loja)+'</div>'; const o=opcoesLele(d); return '<div class="lele">'+esc(TX.loja)+': '+o.map(x=>esc(x.cod)+' – '+esc(x.desc)+(x.ean?' <span class="mut">('+esc(x.ean)+')</span>':'')).join(' <b>ou</b> ')+(S.admin?` · <a href="#" data-on="editarEanLele" data-a="${esc(it.k)}">trocar EAN</a>`:'')+'</div>'; })()}</div>
       <div class="qty">
         <button ${lock||it.sep<=0?'disabled':''} data-on="sepMenos" data-a="${esc(it.k)}" aria-label="menos">−</button>
         <div class="n" ${lock?'':`data-on="editQtd" data-a="${esc(it.k)}"`}><b>${it.sep}</b><span class="mut">/${it.qtd}</span>${it.extra>0?`<div style="font-size:12px;color:var(--blue);font-weight:700">+${it.extra}</div>`:''}</div>
@@ -987,7 +995,7 @@ function painelLiberacao(p, r, st){
     const l = S.lib.get(p.id);
     h += `<b style="color:var(--green)">✓ Liberado</b> <span class="mut">${l?.em ? new Date(l.em).toLocaleString('pt-BR') : ''}</span>
       <p class="mut" style="margin:6px 0 10px">${r.sepU + r.extraU} unidades em ${p.itens.filter(i=>Math.min(i.sep,i.qtd)+(i.extra||0)>0).length} itens${r.extraU ? ' (já com +' + r.extraU + ' a mais)' : ''}. Copie a lista e lance no sistema.</p>
-      <div class="tabs" id="fmtTabs">${[['csv','Planilha (código Lelê)'],['tab','EAN + qtd'],['pdv','qtd*EAN (PDV)']].map(([k,l],i)=>`<button class="${i===0?'on':''}" data-on="trocaFmt" data-a="${k}">${l}</button>`).join('')}</div>
+      <div class="tabs" id="fmtTabs">${[['csv','Planilha (código ' + TX.loja + ')'],['tab','EAN + qtd'],['pdv','qtd*EAN (PDV)']].map(([k,l],i)=>`<button class="${i===0?'on':''}" data-on="trocaFmt" data-a="${k}">${l}</button>`).join('')}</div>
       <textarea id="expTxt" readonly>${esc(exportText(p,'csv'))}</textarea>
       <div class="row" style="margin-top:8px">
         <button class="pri" style="flex:1" data-on="copiarDe" data-a="expTxt">Copiar lista</button>

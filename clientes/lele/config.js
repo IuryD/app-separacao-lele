@@ -8,7 +8,21 @@ window.APP_CONFIG = {
   nomeLoja: "Lelê Supermercados",
 
   // Código da loja: vai junto com a função de cada funcionário (custom claims) e nas regras do Firebase.
+  // Tem que ser igual ao cliente.json (o ferramentas/montar.mjs confere).
   loja: "lele",
+
+  // Textos que aparecem nas telas
+  textos: {
+    loja: "Lelê",          // nome curto ("sem cadastro no Lelê", "código Lelê")
+    cliente: "Be Honest",  // quem compra pela separação de pedidos
+    erp: "Avanço"          // sistema da loja ("lançar no Avanço")
+  },
+
+  // Partes do app ligadas para este cliente (false = some do menu)
+  modulos: { separacao: true, financeiro: true, baixas: true, horti: true, notas: true, contagem: true, validade: true },
+
+  // Financeiro: até esta data as vendas entraram pelas NFs (carga única); pedido liberado até ela não gera título.
+  financeiro: { desde: "2026-12-04" },
 
   // TROCA PARA LOGIN POR FUNCIONÁRIO (Etapa 1 da segurança):
   // anonimo: true  = quem não entrou continua usando o app como antes (período de troca).

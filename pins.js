@@ -1,5 +1,5 @@
 /* =====================================================================
-   Lelê Supermercados — PINs (recebimento do hortifruti e notas que chegaram)
+   App de separação — PINs (recebimento do hortifruti e notas que chegaram)
    Carregado depois do script principal e antes de baixas.js:
    <script src="pins.js"></script>
 

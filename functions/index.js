@@ -23,7 +23,7 @@ initializeApp();
 setGlobalOptions({region: 'southamerica-east1', maxInstances: 5});
 
 // Configurados no deploy (o Firebase pergunta na primeira vez e guarda em functions/.env.separacao-lele)
-const LOJA = defineString('LOJA', {default: 'lele', description: 'Código da loja (vai no login e nas regras)'});
+const LOJA = defineString('LOJA', {default: '', description: 'Código da loja (vai no login e nas regras)'});
 const GERENTES_INICIAIS = defineString('GERENTES_INICIAIS', {default: '', description: 'E-mails dos gerentes iniciais, separados por vírgula'});
 // App Check: fica false na transição; vira true na Etapa 5 (junto com o "Aplicar" no console).
 const APP_CHECK_OBRIGATORIO = false;
