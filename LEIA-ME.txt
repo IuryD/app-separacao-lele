@@ -1,5 +1,12 @@
 APP DE SEPARAÇÃO DE PEDIDOS – PASSO A PASSO
 
+v61 (18/12/2026, cache separacao-v61) — App Check: token de depuração para a rotina do Claude
+- O App Check está APLICADO no Firestore. O navegador embutido da rotina do Claude (descontos de hora em hora etc.)
+  leva 403 do reCAPTCHA e ficava sem acesso ("Missing or insufficient permissions").
+- Agora, se o navegador tiver localStorage "appcheck.debug" = token cadastrado em Firebase > App Check > Apps >
+  Gerenciar tokens de depuração, o app usa esse token. Só o navegador da rotina tem o token guardado.
+  Para cortar: apagar o token "Rotina Claude" no console.
+
 v59 (18/12/2026, cache separacao-v59) — Frente de caixa
 - Nova tela "Frente de caixa" na tela inicial (link direto .../#caixa). Código: caixa.js (carregado depois do notas.js). Entra com PIN próprio (tipo "caixa"; o gerente cadastra na própria tela).
 - Aba Cancelamentos: a fiscal registra PDV, operadora, item ou cupom inteiro, valor e o MOTIVO (lista fixa + "Outro" com explicação obrigatória). Grava quem registrou e a hora. Só o gerente apaga.

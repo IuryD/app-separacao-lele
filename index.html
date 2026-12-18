@@ -258,6 +258,10 @@ async function ligarAppCheck(){
     await loadScript(FB + 'firebase-app-check-compat.js');
     // no computador de teste (localhost) usa o modo de depuração: o token aparece no console e é cadastrado no Firebase > App Check
     if (location.hostname === 'localhost') self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+    // Navegador da rotina do Claude (navegador embutido, automatizado): o reCAPTCHA recusa (403), então ele usa um
+    // token de depuração cadastrado no Firebase > App Check > Apps > Gerenciar tokens de depuração, guardado SÓ
+    // naquele navegador (localStorage "appcheck.debug"). Para cortar o acesso: apagar o token no console.
+    try{ const dbg = localStorage.getItem('appcheck.debug'); if (dbg && /^[0-9a-f-]{36}$/i.test(dbg)) self.FIREBASE_APPCHECK_DEBUG_TOKEN = dbg; }catch(e){}
     const Prov = ac.tipo === 'v3' ? firebase.appCheck.ReCaptchaV3Provider : firebase.appCheck.ReCaptchaEnterpriseProvider;
     firebase.appCheck().activate(new Prov(ac.chave), true);
   }catch(e){ console.warn('App Check não ligou:', e); }
