@@ -217,6 +217,36 @@ service cloud.firestore {
         ));
     }
 
+    // =================== Frente de caixa (caixa.js) ===================
+    // Cancelamento, fechamento e fotos: a equipe registra e lê; só o gerente corrige ou apaga (fica de auditoria).
+    // Fotos: 1 por documento, até ~1 MB (o limite do próprio Firestore).
+    match /caixaCancel/{id} {
+      allow read: if funcionario();
+      allow create: if funcionario() && ativo();
+      allow update, delete: if gerente();
+    }
+    match /caixaFech/{id} {
+      allow read: if funcionario();
+      allow create: if funcionario() && ativo();
+      allow update, delete: if gerente();
+    }
+    match /caixaFotos/{id} {
+      allow read: if funcionario();
+      allow create: if funcionario() && ativo();
+      allow update, delete: if gerente();
+    }
+    // Descontos e cupons cancelados no PDV (vêm do Avanço pela rotina de hora em hora, logada como gerente):
+    // só o gerente cria, atualiza tudo ou apaga; a fiscal só preenche a justificativa (motivo, obs, quem e quando).
+    // A marca da última sincronização fica em config/caixaDescSync (gravada pelo gerente, regra de config acima).
+    match /caixaDesc/{id} {
+      allow read: if funcionario();
+      allow create, delete: if gerente();
+      allow update: if gerente() || (funcionario() && ativo()
+        && mudou(['motivo', 'obs', 'justificadoPor', 'justificadoEm'])
+        && texto(novo().motivo, 80) && novo().motivo.size() > 0 && texto(novo().obs, 300)
+        && texto(novo().justificadoPor, 40) && texto(novo().justificadoEm, 40));
+    }
+
     // =================== PINs (Etapa 2) ===================
     // Ficam em "pinsSeguros" (sal + scrypt) e só as Cloud Functions leem e gravam.
     match /pins/{id} { allow read, write: if false; }
