@@ -21,7 +21,7 @@
   if (typeof S === 'undefined') return;
 
   const COL = 'pins';
-  const DOC_ANTIGO = {horti: 'pinsHorti', notas: 'pinsNotas'};
+  const DOC_ANTIGO = {horti: 'pinsHorti', notas: 'pinsNotas', caixa: 'pinsCaixa'};
   const PINS = {};
   window.PINS = PINS;
 
