@@ -19,7 +19,7 @@
 (function(){
   if (typeof S === 'undefined' || typeof render !== 'function') return;
 
-  const CX = {sess: null, pins: [], lista: [], subG: null, cancel: new Map(), fech: new Map(), desc: new Map(), abrirDesc: null, sub: null, aba: 'cancel', pin: '', form: null, aviso: '', enviando: false};
+  const CX = {sess: null, pins: [], lista: [], subG: null, cancel: new Map(), fech: new Map(), desc: new Map(), abrirDesc: null, sub: null, aba: 'cancel', pin: '', form: null, aviso: '', enviando: false, preparando: 0};
   window.CX = CX;
   CX.motivosDesc = ['Preço da etiqueta / gôndola menor', 'Oferta não carregou no PDV', 'Produto avariado / perto do vencimento', 'Arredondamento / troco', 'Desconto autorizado pela gerência', 'Compra de funcionário', 'Outro'];
   CX.motivos = ['Cliente desistiu', 'Erro de bipagem / digitação', 'Preço diferente da gôndola', 'Pagamento recusado / faltou dinheiro', 'Produto com defeito / vencido', 'Teste / treinamento', 'Outro'];
@@ -50,7 +50,7 @@
       const erro = e => { CX.sub = null; CX.aviso = 'Não consegui ler a frente de caixa (' + (e.code || e.message) + '). Se aparecer "permission-denied", falta publicar as regras caixaCancel / caixaFech / caixaFotos no Firebase.'; redesenhar(); };
       CX.sub = [
         S.db.collection('caixaCancel').where('dia', '>=', desde).onSnapshot(s => { CX.cancel = new Map(s.docs.map(d => [d.id, {id: d.id, ...d.data()}])); CX.aviso = ''; redesenhar(); }, erro),
-        S.db.collection('caixaFech').where('dia', '>=', desde).onSnapshot(s => { CX.fech = new Map(s.docs.map(d => [d.id, {id: d.id, ...d.data()}])); CX.aviso = ''; redesenhar(); }, erro),
+        S.db.collection('caixaFech').where('dia', '>=', desde).onSnapshot({includeMetadataChanges: true}, s => { CX.fech = new Map(s.docs.map(d => [d.id, {id: d.id, ...d.data(), _subindo: d.metadata.hasPendingWrites}])); CX.aviso = ''; redesenhar(); }, erro),
         // descontos e cupons cancelados vindos do Avanço: a fiscal vê os últimos 7 dias (para justificar os que ficaram)
         S.db.collection('caixaDesc').where('dia', '>=', S.admin ? desde : diaDe(new Date(Date.now() - 7 * 864e5))).onSnapshot(s => { CX.desc = new Map(s.docs.map(d => [d.id, {id: d.id, ...d.data()}])); redesenhar(); }, () => {})
       ];
@@ -106,45 +106,79 @@
   }
 
   /* ---------- Fechamento (fotos) ---------- */
-  // Reduz a foto até caber num documento do Firestore (~700 KB em base64)
-  function comprimir(file){
-    return new Promise((ok, falha) => {
+  // Rascunho do fechamento guardado no celular: se o Android fechar a página quando abre a câmera,
+  // ao tocar em "+ Fechamento" de novo as fotos e os campos voltam.
+  const RASC = 'cx.rascFech';
+  function guardarRascunho(){ try{ if (CX.form && CX.form.tipo === 'fech') sessionStorage.setItem(RASC, JSON.stringify({t: Date.now(), f: CX.form})); }catch(e){} }
+  function lerRascunho(){ try{ const r = JSON.parse(sessionStorage.getItem(RASC) || 'null'); return r && Date.now() - r.t < 6 * 3600e3 ? r.f : null; }catch(e){ return null; } }
+  function apagarRascunho(){ try{ sessionStorage.removeItem(RASC); }catch(e){} }
+  const comPrazo = (p, ms, msg) => Promise.race([p, new Promise((_, n) => setTimeout(() => n(new Error(msg)), ms))]);
+
+  // Abre a foto já reduzida (createImageBitmap com resize gasta pouca memória; foto de 50 MP travava o celular)
+  async function abrirImagem(file){
+    if (window.createImageBitmap){
+      try{
+        const b0 = await createImageBitmap(file);
+        const k = Math.min(1, 1400 / Math.max(b0.width, b0.height));
+        if (k >= 1) return b0;
+        const w = Math.round(b0.width * k), h = Math.round(b0.height * k); b0.close && b0.close();
+        return await createImageBitmap(file, {resizeWidth: w, resizeHeight: h, resizeQuality: 'high'});
+      }catch(e){ /* cai no jeito antigo */ }
+    }
+    return await new Promise((ok, falha) => {
       const url = URL.createObjectURL(file), img = new Image();
-      img.onload = () => {
-        URL.revokeObjectURL(url);
-        let lado = 1600, q = 0.72, out = '';
-        for (let i = 0; i < 8; i++){
-          const k = Math.min(1, lado / Math.max(img.width, img.height));
-          const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          out = c.toDataURL('image/jpeg', q);
-          if (out.length < 700000) return ok(out);
-          if (q > 0.5) q -= 0.1; else lado = Math.round(lado * 0.8);
-        }
-        out.length < 1000000 ? ok(out) : falha(new Error('foto grande demais'));
-      };
+      img.onload = () => { URL.revokeObjectURL(url); ok(img); };
       img.onerror = () => { URL.revokeObjectURL(url); falha(new Error('não consegui abrir a foto')); };
       img.src = url;
     });
   }
-  async function escolherFotos(input){
-    const fs = [...(input.files || [])].slice(0, 3 - (CX.form.fotos || []).length);
-    for (const f of fs){
-      try{ CX.form.fotos.push(await comprimir(f)); }catch(e){ toast('Foto não entrou: ' + e.message, 'err'); }
+  // Reduz a foto (~1400 px, até ~450 KB): dá para ler o cupom e sobe rápido mesmo com sinal fraco
+  async function comprimir(file){
+    const img = await abrirImagem(file);
+    let lado = 1400, q = 0.7, out = '';
+    for (let i = 0; i < 8; i++){
+      const k = Math.min(1, lado / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      out = c.toDataURL('image/jpeg', q);
+      c.width = c.height = 0;   // libera a memória do canvas
+      if (out.length < 450000) break;
+      if (q > 0.5) q -= 0.1; else lado = Math.round(lado * 0.85);
     }
-    input.value = ''; guardarCamposFech(); desenhar();
+    img.close && img.close();
+    if (out.length >= 900000) throw new Error('foto grande demais');
+    return out;
+  }
+  async function escolherFotos(input){
+    guardarCamposFech();
+    const fs = [...(input.files || [])].slice(0, 3 - (CX.form.fotos || []).length);
+    input.value = '';
+    CX.preparando = fs.length; desenhar();
+    for (const f of fs){
+      try{ CX.form.fotos.push(await comPrazo(comprimir(f), 30000, 'demorou demais para preparar, tire de novo')); }
+      catch(e){ toast('Foto não entrou: ' + e.message, 'err'); }
+      CX.preparando--; guardarRascunho(); desenhar();
+    }
+    CX.preparando = 0; desenhar();
   }
   function guardarCamposFech(){
     if (!CX.form || CX.form.tipo !== 'fech') return;
     ['dia', 'pdv', 'op', 'din', 'sang', 'obs'].forEach(k => { const el = $('#cxF_' + k); if (el) CX.form[k] = el.value; });
+    guardarRascunho();
   }
   async function salvarFech(){
     guardarCamposFech();
     const f = CX.form;
+    if (CX.preparando){ toast('Espere a foto terminar de preparar.', 'err'); return; }
     if (!f.pdv.trim()){ toast('Qual caixa (PDV)?', 'err'); return; }
     if (!f.op.trim()){ toast('Qual operadora?', 'err'); return; }
     if (!f.fotos.length){ toast('Tire a foto do cupom de fechamento.', 'err'); return; }
     CX.enviando = true; desenhar();
+    // se o app ficou em segundo plano (câmera, WhatsApp) a conexão pode ter sido desligada: religa antes de enviar
+    if (S.offPausa){ S.offPausa = false; }
+    try{ await S.db.enableNetwork(); }catch(e){}
+    const resumo = 'PDV ' + f.pdv.trim() + ' · ' + f.op.trim();
+    let envio;
     try{
       const agora = new Date().toISOString();
       const ref = S.db.collection('caixaFech').doc();
@@ -152,12 +186,22 @@
       f.fotos.forEach((img, i) => { const r = S.db.collection('caixaFotos').doc(); ids.push(r.id); b.set(r, {fechId: ref.id, idx: i, img, dia: f.dia, em: agora}); });
       b.set(ref, {dia: f.dia, pdv: f.pdv.trim(), operadora: f.op.trim(), fotoIds: ids, dinheiro: f.din ? num(f.din) : null, sangriaFinal: f.sang ? num(f.sang) : null,
         obs: (f.obs || '').trim(), enviadoPor: quem(), em: agora, conferido: false, conferidoPor: '', conferidoEm: ''});
-      await b.commit();
-      lsS('cx.pdv', f.pdv.trim()); lsS('cx.op', f.op.trim());
-      toast('Fechamento enviado: PDV ' + f.pdv + ' · ' + f.op, 'ok');
-      CX.form = null;
-    }catch(e){ toast('Não enviou: ' + e.message, 'err'); }
-    CX.enviando = false; desenhar();
+      envio = b.commit();   // fica guardado no celular na hora; sobe quando o servidor confirmar
+    }catch(e){ toast('Não enviou: ' + e.message, 'err'); CX.enviando = false; desenhar(); return; }
+    lsS('cx.pdv', f.pdv.trim()); lsS('cx.op', f.op.trim());
+    let pronto = false;
+    try{
+      await comPrazo(envio, 20000, 'fila'); pronto = true;
+      toast('Fechamento enviado: ' + resumo, 'ok');
+    }catch(e){
+      if (e.message !== 'fila'){ toast('Não enviou: ' + e.message, 'err'); CX.enviando = false; desenhar(); return; }
+      // sinal fraco: não prende a tela; o fechamento fica na fila e sobe sozinho
+      toast('Internet lenta: ' + resumo + ' ficou guardado e vai subir sozinho. Pode mandar o próximo, mas não feche o app até aparecer "no servidor".', 'warn');
+      envio.then(() => toast('Fechamento subiu: ' + resumo, 'ok')).catch(er => toast('O fechamento ' + resumo + ' NÃO subiu: ' + er.message + '. Mande de novo.', 'err'));
+    }
+    apagarRascunho();
+    CX.form = null; CX.enviando = false; desenhar();
+    return pronto;
   }
   async function verFoto(id){
     modal('<div class="mut">Carregando foto…</div>');
@@ -295,14 +339,15 @@
       <b style="display:block;margin-top:10px">Foto do cupom “Fechamento do Operador”</b>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
         ${f.fotos.map((img, i) => `<div style="position:relative"><img src="${img}" alt="Foto ${i + 1}" style="width:88px;height:118px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button onclick="CX.tirarFoto(${i})" aria-label="Tirar esta foto" style="position:absolute;top:2px;right:2px;min-height:28px;padding:0 8px;background:#fff;color:var(--red)">✕</button></div>`).join('')}
-        ${f.fotos.length < 3 ? `<label style="width:88px;height:118px;border:2px dashed var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:var(--mut);font-size:13px;text-align:center">📷<br>${f.fotos.length ? 'Mais uma' : 'Tirar foto'}<input type="file" accept="image/*" capture="environment" multiple style="display:none" onchange="CX.escolherFotos(this)"></label>` : ''}
+        ${CX.preparando ? `<div style="width:88px;height:118px;border:2px dashed var(--blue);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--blue);font-size:13px;text-align:center">⏳<br>Preparando foto…</div>` : ''}
+        ${f.fotos.length < 3 && !CX.preparando ? `<label style="width:88px;height:118px;border:2px dashed var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:var(--mut);font-size:13px;text-align:center">📷<br>${f.fotos.length ? 'Mais uma' : 'Tirar foto'}<input type="file" accept="image/*" capture="environment" multiple style="display:none" onchange="CX.escolherFotos(this)"></label>` : ''}
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
         <input id="cxF_din" inputmode="decimal" placeholder="Dinheiro contado R$" value="${esc(f.din)}" style="${inp}">
         <input id="cxF_sang" inputmode="decimal" placeholder="Sangria final R$" value="${esc(f.sang)}" style="${inp}">
         <input id="cxF_obs" placeholder="Observação (falta, sobra, POS, etc.)" value="${esc(f.obs)}" style="${inp};grid-column:1/-1">
       </div>
-      <div class="row" style="margin-top:10px"><button onclick="CX.fecharForm()" style="flex:1" ${CX.enviando ? 'disabled' : ''}>Voltar</button><button class="pri" onclick="CX.salvarFech()" style="flex:2" ${CX.enviando ? 'disabled' : ''}>${CX.enviando ? 'Enviando…' : 'Enviar fechamento'}</button></div>
+      <div class="row" style="margin-top:10px"><button onclick="CX.fecharForm()" style="flex:1" ${CX.enviando ? 'disabled' : ''}>Voltar</button><button class="pri" onclick="CX.salvarFech()" style="flex:2" ${CX.enviando || CX.preparando ? 'disabled' : ''}>${CX.enviando ? 'Enviando…' : CX.preparando ? 'Preparando foto…' : 'Enviar fechamento'}</button></div>
       <div class="mut" style="margin-top:6px">Enviando como <b>${esc(quem())}</b></div></div>`;
   }
 
@@ -339,6 +384,7 @@
       <div class="e">${f.dinheiro != null ? 'Dinheiro ' + real(f.dinheiro) + ' · ' : ''}${f.sangriaFinal != null ? 'Sangria final ' + real(f.sangriaFinal) + ' · ' : ''}enviado ${hora(f.em)} por ${esc(f.enviadoPor || '—')}</div>
       ${f.obs ? `<div class="e">“${esc(f.obs)}”</div>` : ''}
       <div class="e" style="margin-top:4px">${fotos}</div>
+      <div class="e" style="color:${f._subindo ? 'var(--amber)' : 'var(--green)'}">${f._subindo ? '⏳ subindo… não feche o app' : '☁️ no servidor'}</div>
       ${f.conferido ? `<div class="e" style="color:var(--green)">✓ Conferido por ${esc(f.conferidoPor)} ${hora(f.conferidoEm)}</div>` : ''}</div>
       ${S.admin ? `<div style="display:grid;gap:4px"><button onclick="CX.conferir('${f.id}')" style="font-size:13px;min-height:36px">${f.conferido ? 'Desfazer' : '✓ Conferi'}</button><button class="ghost" onclick="CX.apagarFech('${f.id}')" style="font-size:13px;min-height:32px;color:var(--red)">Apagar</button></div>` : '<span></span>'}</div>`;
   }
@@ -393,8 +439,8 @@
     desenhar();
   }
 
-  CX.novo = t => { CX.form = t === 'fech' ? {tipo: 'fech', dia: hoje(), pdv: lsG('cx.pdv', ''), op: lsG('cx.op', ''), fotos: [], din: '', sang: '', obs: ''} : {tipo: 'cancel'}; desenhar(); window.scrollTo(0, 0); };
-  CX.fecharForm = () => { CX.form = null; desenhar(); };
+  CX.novo = t => { const r = t === 'fech' ? lerRascunho() : null; CX.form = t === 'fech' ? (r || {tipo: 'fech', dia: hoje(), pdv: lsG('cx.pdv', ''), op: lsG('cx.op', ''), fotos: [], din: '', sang: '', obs: ''}) : {tipo: 'cancel'}; if (r) toast('Voltou o fechamento que estava começado.', 'ok'); desenhar(); window.scrollTo(0, 0); };
+  CX.fecharForm = () => { if (CX.form && CX.form.tipo === 'fech') apagarRascunho(); CX.form = null; desenhar(); };
   CX.tipo = t => { $('#cxTipo').value = t; $('#cxT_item').classList.toggle('on', t === 'item'); $('#cxT_cupom').classList.toggle('on', t === 'cupom'); $('#cxProd').style.display = t === 'item' ? '' : 'none'; };
   CX.motivo = b => { document.querySelectorAll('.cxMot').forEach(x => x.classList.toggle('pri', x === b)); $('#cxMotivo').value = b.dataset.m; if (b.dataset.m === 'Outro') $('#cxObs').focus(); };
   CX.salvarCancel = salvarCancel;
@@ -404,7 +450,7 @@
   CX.justificar = justificar;
   CX.apagarCancel = apagarCancel;
   CX.escolherFotos = escolherFotos;
-  CX.tirarFoto = i => { guardarCamposFech(); CX.form.fotos.splice(i, 1); desenhar(); };
+  CX.tirarFoto = i => { guardarCamposFech(); CX.form.fotos.splice(i, 1); guardarRascunho(); desenhar(); };
   CX.salvarFech = salvarFech;
   CX.verFoto = verFoto;
   CX.conferir = conferir;
