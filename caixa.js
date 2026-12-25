@@ -172,7 +172,7 @@
     if (CX.preparando){ toast('Espere a foto terminar de preparar.', 'err'); return; }
     if (!f.pdv.trim()){ toast('Qual caixa (PDV)?', 'err'); return; }
     if (!f.op.trim()){ toast('Qual operadora?', 'err'); return; }
-    if (!f.fotos.length){ toast('Tire a foto do cupom de fechamento.', 'err'); return; }
+    if (!f.fotos.length){ toast('Tire ou importe a foto do cupom de fechamento.', 'err'); return; }
     CX.enviando = true; desenhar();
     // se o app ficou em segundo plano (câmera, WhatsApp) a conexão pode ter sido desligada: religa antes de enviar
     if (S.offPausa){ S.offPausa = false; }
@@ -337,10 +337,11 @@
         <input id="cxF_op" placeholder="Operadora" value="${esc(f.op)}" style="${inp};grid-column:2/-1">
       </div>
       <b style="display:block;margin-top:10px">Foto do cupom “Fechamento do Operador”</b>
+      <div class="mut" style="font-size:13px">Tire na hora ou importe da galeria (ex.: fotos que chegaram pelo WhatsApp). Confira a data e o PDV/operadora impressos na fita.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
         ${f.fotos.map((img, i) => `<div style="position:relative"><img src="${img}" alt="Foto ${i + 1}" style="width:88px;height:118px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button onclick="CX.tirarFoto(${i})" aria-label="Tirar esta foto" style="position:absolute;top:2px;right:2px;min-height:28px;padding:0 8px;background:#fff;color:var(--red)">✕</button></div>`).join('')}
         ${CX.preparando ? `<div style="width:88px;height:118px;border:2px dashed var(--blue);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--blue);font-size:13px;text-align:center">⏳<br>Preparando foto…</div>` : ''}
-        ${f.fotos.length < 3 && !CX.preparando ? `<label style="width:88px;height:118px;border:2px dashed var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:var(--mut);font-size:13px;text-align:center">📷<br>${f.fotos.length ? 'Mais uma' : 'Tirar foto'}<input type="file" accept="image/*" capture="environment" multiple style="display:none" onchange="CX.escolherFotos(this)"></label>` : ''}
+        ${f.fotos.length < 3 && !CX.preparando ? `<label style="width:88px;height:118px;border:2px dashed var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:var(--mut);font-size:13px;text-align:center">📷<br>${f.fotos.length ? 'Mais uma' : 'Tirar foto'}<input type="file" accept="image/*" capture="environment" style="display:none" onchange="CX.escolherFotos(this)"></label><label style="width:88px;height:118px;border:2px dashed var(--line);border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;color:var(--mut);font-size:13px;text-align:center">🖼️<br>Da galeria<input type="file" accept="image/*" multiple style="display:none" onchange="CX.escolherFotos(this)"></label>` : ''}
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
         <input id="cxF_din" inputmode="decimal" placeholder="Dinheiro contado R$" value="${esc(f.din)}" style="${inp}">
